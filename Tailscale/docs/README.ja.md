@@ -1,0 +1,55 @@
+# Sill · Tailscale 内蔵版
+
+[简体中文](https://github.com/Silverhza/sill#readme) · [English](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/README.en.md) · [繁體中文](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/README.zh-Hant.md) · **日本語** · [한국어](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/README.ko.md)
+
+iPhone や iPad から自分の Mac にリモート接続できます。この [Sill](https://github.com/Saffsanity/sill) の非公式フォークでは、両方のアプリに Tailscale を組み込みました。**Tailscale を別途インストールする必要はありません。システムの VPN はほかの用途に使えます。** 初期設定ではオフで、オンにしても Tailscale を使うのは Sill のリモート接続だけです。
+
+## ダウンロード
+
+| チャンネル | iPhone / iPad | Mac ユニバーサル版 | IPA 配信ソース | リリースノート |
+| --- | --- | --- | --- | --- |
+| Stable（安定版） | [未署名 IPA](https://github.com/Silverhza/sill/releases/latest/download/Sill-Tailscale-unsigned.ipa) | [ZIP をダウンロード](https://github.com/Silverhza/sill/releases/latest/download/Sill-Tailscale-macOS.zip) | [stable.json](https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json) | [安定版](https://github.com/Silverhza/sill/releases/latest) |
+| Nightly（ナイトリー版） | [未署名 IPA](https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa) | [ZIP をダウンロード](https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-macOS-nightly.zip) | [nightly.json](https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json) | [ナイトリー版](https://github.com/Silverhza/sill/releases/tag/ios-nightly) |
+
+iOS 17、iPadOS 17、macOS 14 以降に対応しています。Mac 版は Apple シリコン搭載モデルと Intel 搭載モデルの両方で動作します。各[リリース](https://github.com/Silverhza/sill/releases)には SHA-256 チェックサムファイルが付属します。両方の端末で同じチャンネルを使うことをおすすめします。迷ったら Stable をお選びください。
+
+### LiveContainer や AltStore 形式に対応したアプリでソースを追加する
+
+LiveContainer でソース管理を有効にし、**Sources → ＋** をタップします。下のどちらか一方の URL を貼り付けてソースを追加してください。ソースを更新し、バージョン番号とビルド番号を確認してから「インストール」をタップします。LiveContainer のバージョンによっては、先に Sources アドオンを有効にする必要があります。
+
+**Stable（安定版）**
+
+```text
+https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json
+```
+
+**Nightly（ナイトリー版）**
+
+```text
+https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
+```
+
+チャンネルを切り替えるときは、現在のソースを無効にしてから新しいソースを追加してください。どちらも同じバンドル ID を使うため、一方をインストールするともう一方が上書きされることがあります。
+
+配信される IPA は未署名です。端末に直接インストールする場合は、ご自身で署名してください。ウィジェットなどの拡張機能にも個別の署名が必要です。App Groups を利用できるかどうかは、証明書とインストール方法によって異なります。コンテナ内で実行すると、拡張機能やバックグラウンド動作、一部のシステム権限が制限されることがあります。
+
+### Mac へのインストールとアップデート
+
+ZIP を展開し、旧版の Sill を終了してから、`Sill.app` を「アプリケーション」フォルダに移動してください。このビルドにはアドホック署名を使用しており、Apple の公証は受けていません。macOS の「システム設定 → プライバシーとセキュリティ」で起動の許可を求められる場合があります。バージョンを変更すると、画面収録とアクセシビリティの許可が再度必要になることもあります。配布用証明書と必要な権限がないため、Sill Camera システム機能拡張は含まれません。Apple の特別な許可が必要な機能も一部利用できません。
+
+**Sill の設定 → 一般 → Update channel** で、安定版とナイトリー版を切り替えられます。初回はインストールしたパッケージのチャンネルが選ばれ、以降は選択したチャンネルが保存されます。自動確認をオンにすると、1 日 1 回 `Silverhza/sill` の更新を確認します。「Check Now」をクリックすれば、いつでも確認できます。新しいバージョンが見つかったら、ZIP をダウンロードして手動でアプリを入れ替えてください。新しい Nightly から安定版に戻す場合は Stable を選びます。
+
+## 初めて接続するとき
+
+1. Mac で **Sill の設定 → リモートアクセス** を開き、リモートアクセスを有効にします。「Use Tailscale in Sill」をオンにし、「Sign in with Tailscale」をクリックしてブラウザで認証します。Mac のアドレスと待ち受けポートが表示されるまでお待ちください。インターネット経由のアクセスを有効にしたり、ルーターでポート転送を設定したりする必要はありません。
+2. iPhone または iPad の接続画面で **Tailscale** をタップし、スイッチをオンにして同じ Tailscale ネットワークにログインします。管理者の承認が必要な場合は、`sill-mac` と `sill-ios` の両方を承認してもらってください。iOS 側のノードから Mac のリモートアクセスポート（初期設定では TCP 7455）への接続も許可してください。
+3. Sill の通常の手順でペアリングコードをスキャンします。手動で接続する場合は、Mac に表示された Tailscale の IP アドレスまたは `*.ts.net` の完全なドメイン名と、実際のポート番号、ペアリングコードを入力します。ペアリング済みの端末に LAN 内のアドレスしか保存されていない場合は、同じ LAN 内で一度接続し直すと新しいアドレスを取得できます。
+4. 外出先では、Sill でペアリング済みの Mac を選んで接続します。同じ LAN 内でも、接続先を長押しして「リモートで接続」を選べばテストできます。利用できるアドレスによっては、Sill が別の接続経路を選ぶ場合があります。
+
+各端末の Sill がそれぞれ 1 台の Tailscale ノードとして動作します。Sill を終了すると、その端末のノードも停止します。Tailscale をオフにしてもログイン状態は維持されます。ノードの登録を取り消すには、端末に保存された認証情報を消去したうえで、[Tailscale 管理コンソール](https://login.tailscale.com/admin/machines)から該当のノードを削除してください。
+
+## 公式リリースへの追従
+
+[GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml) が 15 分ごとに、公式の安定版と随時更新される Nightly を確認します。各チャンネルで公式リリースに使われたコミットを特定し、同期、テスト、ビルド、公開を個別に行います。実行時刻は GitHub のスケジュールや Mac ビルド環境の空き状況によって前後します。手動で実行するときは、ブランチに `main` を指定し、`stable`、`nightly`、`both` のいずれかを選びます。
+
+[ビルド手順とコードの分離方法](BUILD.ja.md) · [公式プロジェクトの説明](https://github.com/Silverhza/sill/blob/main/README.md) · [Apache 2.0 ライセンス](https://github.com/Silverhza/sill/blob/main/LICENSE)

@@ -1,0 +1,45 @@
+# Building and releasing Sill with Tailscale
+
+[简体中文](https://github.com/Silverhza/sill/blob/main/Tailscale/README.md) · **English** · [繁體中文](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.zh-Hant.md) · [日本語](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.ja.md) · [한국어](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.ko.md)
+
+[Downloads, IPA sources, installation and pairing](README.en.md) · [Run GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml)
+
+## Tracking upstream
+
+[main](https://github.com/Silverhza/sill/tree/main) follows upstream Nightly. [ios-stable](https://github.com/Silverhza/sill/tree/ios-stable) retains its original name and now carries stable builds for both platforms. Each branch pins an upstream tag and commit in `Tailscale/upstream`. Make integration changes in `main:Tailscale/` and run `both` manually to rebuild both channels.
+
+- Checks are scheduled at minutes 7, 22, 37 and 52 of each hour. GitHub may delay them. Stable follows published `vX.Y.Z` releases, catching up one version per scheduled run in ascending order. Nightly reads the commit ID from the [upstream release notes](https://github.com/Saffsanity/sill/releases/tag/nightly) and checks the rolling tag against it at build time. A nightly replaced between checks can be missed.
+- `release.py` selects the release and checks the packages, checksums and feeds. It skips complete releases when the upstream revision is unchanged. Manual runs always rebuild the latest selected release. If GitHub pauses the schedule after prolonged inactivity, re-enable the workflow in Actions.
+- `merge.sh` keeps the integration directory, the fork homepage in `.github/README.md` and the destination branch’s workflows. It checks every other tracked file against upstream in a disposable checkout. Direct edits to upstream files, a moved tag or changes to an integration point stop the build.
+- After the read-only build job succeeds, the publishing job reproduces the tested Git tree and verifies its ID. It pushes a sync commit with the upstream commit as a parent when the tree has changed. The publishing job never runs the built apps. The default GitHub Actions token is sufficient. No Tailscale key or Apple signing certificate is required.
+- `publish.py` checks both bundle identifiers, versions, build numbers, channels, revisions and checksums, then verifies the hashes GitHub reports. Each stable release retains its `ios-vX.Y.Z` tag. Nightly updates the rolling `ios-nightly` prerelease. Actions also retains the packages and checksums for 90 days.
+- `feed.py` derives the version and privacy descriptions from the IPA and includes both LiveContainer’s `buildNumber` and AltStore’s `buildVersion`. Each release includes a JSON source. After verification, the workflow updates the matching source and Mac release data together on the separate [feeds branch](https://github.com/Silverhza/sill/tree/feeds). Manual rebuilds of the same upstream commit keep the build number, so some clients may require a manual refresh and install.
+
+## Keeping changes separate
+
+The upstream `Sources/`, `iOSClient/`, `Package.swift`, packaging scripts and root README stay intact. Building the upstream project directly produces the original app. The integration scripts work on copies in `.build/`.
+
+| Component | Responsibility |
+| --- | --- |
+| `Bridge/` | Both apps link [tsnet](https://tailscale.com/docs/features/tsnet) as a static Go library. iOS initiates connections. Only the Mac host accepts inbound connections. No system VPN is created. Sill still handles TLS, certificate pinning and pairing. |
+| `prepare.py` and `SillTailscale.swift` | Add the iOS settings, sign-in and connection handling. When enabled, Sill resolves remote candidates in `100.64.0.0/10`, `fd7a:115c:a1e0::/48` and `*.ts.net` only through the authorized peer list. Each connection uses a one-time loopback port. Sill can try another candidate if the connection fails. |
+| `Mac/` and `mac-project.py` | Manage Mac settings, the node lifecycle and SwiftPM linking. Forwarding from this node’s tailnet addresses to the same port on `127.0.0.1` is allowed only after Sill enables Remote Access and binds the port. Turning off access or changing ports revokes the old permission. Sill includes the node addresses during pairing and in signed address updates. |
+| `Updates/` | Manage the Mac update picker, checks and per-channel caches. Only the expected release tag, status and ZIP path under `Silverhza/sill` qualify. When the API rate limit is reached, Sill checks `mac-stable.json` or `mac-nightly.json` on the repo’s `feeds` branch with the same validation rules. Git tree IDs identify new builds of the same version. The upstream installer requires the original author’s signature, so users install the fork’s ZIP manually. |
+
+Sign-in state is excluded from system backups. The Mac stores it under `~/Library/Application Support/SillTsnet-Mac/` and iOS uses the app’s private directory. When updating Go dependencies, review `NetstackDialTCP` and listener behavior and rerun the tests.
+
+## Local builds
+
+Use an Apple silicon Mac with Xcode 27.1 or a newer compatible version, Python 3 and Go 1.27.4 or newer. Clone the full Git history, switch to the intended branch and run the following commands from the repository root.
+
+```bash
+Tailscale/Tests/run.sh
+Tailscale/Mac/test.sh
+Tailscale/Updates/test.sh
+(cd Tailscale/Bridge && go test -race -tags=ts_omit_logtail ./...)
+python3 -m unittest discover -s Tailscale/Tests -p 'test_*.py'
+Tailscale/build.sh
+Tailscale/mac-build.sh
+```
+
+Find the IPA, universal Mac ZIP and checksums in `.build/tailscale/`. The tests use a local control service and real tsnet nodes without a personal account. Find an iOS simulator with `xcrun simctl list devices available` and run `Tailscale/Tests/Simulator/run.sh <UDID>` to test local authorization, IPv4, IPv6, MagicDNS, TLS 1.3, certificate pinning and restarts. End-to-end streaming requires two real devices with the necessary permissions.

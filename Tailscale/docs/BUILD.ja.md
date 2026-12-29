@@ -1,0 +1,47 @@
+# Sill への Tailscale の組み込みとリリース手順
+
+[简体中文](https://github.com/Silverhza/sill/blob/main/Tailscale/README.md) · [English](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.en.md) · [繁體中文](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.zh-Hant.md) · **日本語** · [한국어](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.ko.md)
+
+[ダウンロード、LiveContainer の配信ソース、インストールとペアリング](README.ja.md) · [GitHub Actions を実行](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml)
+
+## 上流との同期
+
+[main](https://github.com/Silverhza/sill/tree/main) は公式の Nightly に、[ios-stable](https://github.com/Silverhza/sill/tree/ios-stable) は公式の安定版に追従します。後者は初期のブランチ名を引き継いでおり、現在は Mac 版も含みます。各ブランチの `Tailscale/upstream` に、上流のタグとコミットを記録します。両ブランチで使う統合コードの基準は `main:Tailscale/` です。変更後に `both` を指定して手動実行すると、両方のチャンネルを再ビルドできます。
+
+- 毎時 7 分、22 分、37 分、52 分に更新を確認します。実際の実行時刻は GitHub のスケジュールによって前後します。対象は公開済みのリリースに限ります。安定版では `vX.Y.Z` 形式のタグを対象とし、未処理のバージョンが複数あるときは古い順に 1 回に 1 件ずつ処理します。Nightly では[公式リリースノート](https://github.com/Saffsanity/sill/releases/tag/nightly)からコミット ID を取得し、ビルド時に実際のタグの参照先と照合します。次の確認を待つ間に Nightly のタグが更新されると、見逃したビルドを後から公開することはできません。
+- `release.py` は対象バージョンを選び、配布パッケージ、チェックサムファイル、配信ソースを確認します。すべてそろっていて上流のバージョンに変更がなければ、処理をスキップします。手動実行では、指定した各チャンネルの最新版を毎回パッケージ化し直します。リポジトリに長期間動きがなく、GitHub が定期実行を停止した場合は、Actions から再度有効にできます。
+- `merge.sh` は一時的なチェックアウトで、統合コードのディレクトリ、リポジトリのトップページに表示する `.github/README.md`、同期先ブランチのワークフローファイルを保持します。それ以外の Git 管理下のファイルは、上流のファイルと 1 つずつ照合します。上流由来の部分が直接編集されていたり、タグの参照先や統合コードの組み込みに使うインターフェイスが変わっていたりすると、検証に失敗し、ビルドを中止します。
+- 独立した読み取り専用のビルドジョブが成功すると、公開ジョブが同じ Git ツリーを再構成して照合します。上流のコミットを親に持つ同期コミットを追加し、対象ブランチに通常の手順でプッシュします。公開ジョブは生成したバイナリを実行しません。GitHub Actions の標準トークンだけで実行でき、Tailscale のキーや Apple の証明書は不要です。
+- `publish.py` は、両アプリのバンドル ID、バージョン、ビルド番号、チャンネル、コミット、チェックサムを確認し、公開後に GitHub 上のファイルのハッシュ値を検証します。安定版はリリースごとに `ios-vX.Y.Z` タグを残します。Nightly は `ios-nightly` のプレリリースのみを更新します。両方のインストールパッケージと SHA-256 チェックサムファイルは、Actions の成果物としても 90 日間保存されます。
+- `feed.py` は実際の IPA からバージョンとプライバシー権限の使用目的を読み取り、LiveContainer 用の `buildNumber` と AltStore 用の `buildVersion` を書き込みます。各リリースには JSON が付属します。パッケージの検証後、独立した [feeds ブランチ](https://github.com/Silverhza/sill/tree/feeds)で該当する配信ソースと Mac 版のリリース情報を同時に更新します。同じ上流コミットを手動で再パッケージ化した場合は、元のビルド番号を引き継ぎます。一部の配信クライアントでは、ソースの更新とインストールを手動で行う必要があります。
+
+## 上流コードと統合コードの分離
+
+上流の `Sources/`、`iOSClient/`、`Package.swift`、パッケージ作成スクリプト、ルートの README はそのまま維持します。上流のプロジェクトから直接ビルドすると、オリジナル版が生成されます。以下のスクリプトが変更を加えるのは `.build/` 内のコピーだけです。
+
+| ディレクトリ・スクリプト | 役割 |
+| --- | --- |
+| `Bridge/` | Go の静的ライブラリとして [tsnet](https://tailscale.com/docs/features/tsnet) を両アプリにリンクします。システム VPN は作成しません。iOS 版は接続の開始のみを担当し、macOS 専用のコードが着信接続を受け付けます。どちらも Sill の TLS、証明書ピンニング、ペアリングの仕組みを引き継ぎます。 |
+| `prepare.py`、`SillTailscale.swift` | iOS の接続画面、ログイン状態の管理、接続処理を担当します。Tailscale を有効にすると、リモート接続の候補のうち `100.64.0.0/10`、`fd7a:115c:a1e0::/48`、`*.ts.net` に該当する宛先は、承認済みノードの一覧だけを使って解決します。接続ごとに 1 回限りのループバックポートを使って転送し、失敗したときはほかの候補を試せます。 |
+| `Mac/`、`mac-project.py` | Mac 版の設定、ノードの起動と停止、SwiftPM でのリンクを担当します。リモートアクセスが有効で、Sill がポートのバインドに成功したときだけ、このノードの Tailscale IP からローカルの `127.0.0.1` の同じポートへの転送を許可します。リモートアクセスをオフにするかポートを変更すると、以前の転送許可を取り消します。Sill のペアリング情報と署名付きのアドレス更新にはノードのアドレスが含まれます。 |
+| `Updates/` | Mac 版の更新確認、キャッシュ、チャンネル切り替え画面を独立して実装しています。`Silverhza/sill` の対象チャンネルに対応するタグ、公開状態、所定の ZIP パスを確認します。GitHub API のレート制限に達すると、同じリポジトリの `feeds` ブランチから `mac-stable.json` または `mac-nightly.json` を取得し、同じ基準で検証します。同じバージョンの新しいビルドは Git ツリー ID で識別します。公式インストーラには原作者の署名が必要なため、このフォークでは GitHub からダウンロードし、手動でインストールします。 |
+
+ログイン情報はアプリケーションサポート用のディレクトリに保存し、システムバックアップの対象から除外します。Mac では `~/Library/Application Support/SillTsnet-Mac/`、iOS ではアプリ専用のディレクトリを使用します。Go モジュールを更新するときは、`NetstackDialTCP` と待ち受け処理の動作を再確認し、テストを再実行してください。
+
+## ローカルでのビルドとテスト
+
+Apple シリコン搭載の Mac に、Xcode 27.1 以降の互換バージョン、Python 3、Go 1.27.4 以降をインストールしてください。Git の全履歴を含めてリポジトリをクローンし、対象ブランチに切り替えてから、リポジトリのルートで次のコマンドを実行します。
+
+```bash
+Tailscale/Tests/run.sh
+Tailscale/Mac/test.sh
+Tailscale/Updates/test.sh
+(cd Tailscale/Bridge && go test -race -tags=ts_omit_logtail ./...)
+python3 -m unittest discover -s Tailscale/Tests -p 'test_*.py'
+Tailscale/build.sh
+Tailscale/mac-build.sh
+```
+
+IPA、Mac ユニバーサル版の ZIP、チェックサムファイルは `.build/tailscale/` に出力されます。テストではローカルの制御サーバーと実際の tsnet ノードを使うため、個人アカウントは必要ありません。
+
+iOS シミュレータでテストするには、`xcrun simctl list devices available` でシミュレータの UDID を調べ、`Tailscale/Tests/Simulator/run.sh <UDID>` を実行してください。ローカルでの認証、IPv4、IPv6、MagicDNS、TLS 1.3、証明書ピンニング、再起動を検証できます。実際のストリーミングを確認するには、実機を 2 台用意し、それぞれに必要な権限を付与してください。
