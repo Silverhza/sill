@@ -1,0 +1,47 @@
+{
+  "name": "Sill · Tailscale Nightly",
+  "identifier": "com.github.silverhza.sill.nightly",
+  "sourceURL": "https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json",
+  "iconURL": "https://raw.githubusercontent.com/Silverhza/sill/4bb0e6e5e47d29ad04da9f1ac5d11b328057d0ec/iOSClient/Assets.xcassets/AppIconPreview.imageset/AppIconPreview.png",
+  "subtitle": "Sill · Tailscale Nightly",
+  "description": "从 iPhone 或 iPad 连接 Mac。可在 Sill 内登录 Tailscale，无需占用系统 VPN。",
+  "apps": [
+    {
+      "name": "Sill · Tailscale Nightly",
+      "bundleIdentifier": "me.saffer.sill",
+      "developerName": "Silverhza · Sill fork",
+      "subtitle": "Sill 0.8.0 (4677) · Nightly · 4bb0e6e5 · 未签名 IPA",
+      "localizedDescription": "从 iPhone 或 iPad 连接 Mac。可在 Sill 内登录 Tailscale，无需占用系统 VPN。",
+      "iconURL": "https://raw.githubusercontent.com/Silverhza/sill/4bb0e6e5e47d29ad04da9f1ac5d11b328057d0ec/iOSClient/Assets.xcassets/AppIconPreview.imageset/AppIconPreview.png",
+      "versions": [
+        {
+          "version": "0.8.0",
+          "buildNumber": "4677",
+          "buildVersion": "4677",
+          "date": "2026-12-29T08:19:22Z",
+          "size": 68448930,
+          "localizedDescription": "Sill 0.8.0 (4677) · Nightly · 4bb0e6e5 · 未签名 IPA",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa",
+          "sha256": "cd9b2f6e99f246746aa5d3c4fd1e6a49ed607ed6ce8c57fdf2de8fa145812189"
+        }
+      ],
+      "version": "0.8.0",
+      "versionDate": "2026-12-29T08:19:22Z",
+      "versionDescription": "Sill 0.8.0 (4677) · Nightly · 4bb0e6e5 · 未签名 IPA",
+      "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa",
+      "size": 68448930,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "Sill scans the code on your Mac to pair with it. With Share Camera on, apps on your Mac can use this camera through Sill.",
+          "NSFaceIDUsageDescription": "Unlocks your Mac from this device by typing its saved password after Face ID.",
+          "NSLocalNetworkUsageDescription": "Finds your Mac on the local network.",
+          "NSMicrophoneUsageDescription": "Sill sends what your microphone hears to your Mac while Share Microphone is on in Sill’s settings, so apps there can use it as a microphone.",
+          "NSPhotoLibraryAddUsageDescription": "Sill saves photos and videos from your Mac to your library."
+        }
+      }
+    }
+  ],
+  "news": []
+}
