@@ -18,10 +18,12 @@ def go(*args):
 
 def dependencies():
     goroot, version = go("env", "GOROOT", "GOVERSION")
-    # Standard packages have no Module. For replacements use the actual source.
+    # Read notices from the linked source. A local copy of a pinned module
+    # still carries the upstream name and version (the Mac DERP adapter).
     template = ('{{if .Standard}}{{.Dir}}{{else if not .Module.Main}}{{.Dir}}'
-                '{{with or .Module.Replace .Module}}'
-                r'{{printf "\t%s\t%s@%s" .Dir .Path .Version}}{{end}}{{end}}')
+                '{{$m := .Module}}{{with or .Module.Replace .Module}}'
+                r'{{printf "\t%s\t" .Dir}}{{if .Version}}{{.Path}}@{{.Version}}'
+                '{{else}}{{$m.Path}}@{{$m.Version}}{{end}}{{end}}{{end}}')
     modules = {}
     for line in go("list", "-mod=readonly", "-deps", "-f", template, "."):
         if not line:

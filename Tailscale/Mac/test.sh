@@ -1,13 +1,13 @@
 #!/bin/bash
 # Compile the shipping hooks and Sill's admission policies against a tiny host.
-# No real listener, browser, account or defaults suite.
+# No real listener, browser or account. Proxy tests use an isolated defaults suite.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here/../.."
 out="$PWD/.build/mac-integration/tests"
 mkdir -p "$out"
 for file in Sources/SillHost/{OriginPolicy,AddressList,DoorPolicy,PairingWindow,AwayPolicy,HostConfig,DeviceSettings,VirtualDesktopSize}.swift \
-            Sources/SillMenuBar/PairingWindowAddress.swift "$here/MacTailscale.swift"; do
+            Sources/SillMenuBar/PairingWindowAddress.swift "$here"/{MacTailscale,MacDERPProxy}.swift; do
     sed -E '/^import (StreamProtocol|SillHostCore|SillTS)$/d' "$file" > "$out/$(basename "$file")"
 done
 python3 - "$here" "$out/main.swift" <<'PY'

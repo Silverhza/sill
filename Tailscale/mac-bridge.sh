@@ -4,7 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/Bridge"
 out="$PWD/../../.build/ts-mac"
 mkdir -p "$out"/{arm64,x86_64}
-export GOOS=darwin CGO_ENABLED=1 GOFLAGS="-tags=ts_omit_logtail"
+python3 ../MacProxy/prepare.py
+export GOOS=darwin CGO_ENABLED=1 GOFLAGS="-tags=ts_omit_logtail,sill_derp -modfile=../../.build/ts-mac/derp.mod"
+go test -mod=readonly -count=1 -timeout=3m ./...
 export CC="$(xcrun --sdk macosx --find clang)"
 for arch in arm64 x86_64; do
     export GOARCH="$arch"

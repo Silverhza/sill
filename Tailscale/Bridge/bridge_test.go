@@ -52,6 +52,11 @@ func waitFor(t *testing.T, label string, ready func() bool) {
 // credential or installed Tailscale client is used by this test.
 func testNodes(t *testing.T) (*tsnet.Server, []netip.Addr, string, *testcontrol.Server) {
 	t.Helper()
+	return testNodesWithSetup(t, nil)
+}
+
+func testNodesWithSetup(t *testing.T, beforeStart func(*testcontrol.Server)) (*tsnet.Server, []netip.Addr, string, *testcontrol.Server) {
+	t.Helper()
 	netns.SetEnabled(false)
 	t.Cleanup(func() { netns.SetEnabled(true) })
 	envknob.SetenvForTest(t, "TS_DISABLE_PORTMAPPER", "1")
@@ -61,6 +66,9 @@ func testNodes(t *testing.T) (*tsnet.Server, []netip.Addr, string, *testcontrol.
 	control := &testcontrol.Server{
 		DERPMap:     integration.RunDERPAndSTUN(t, logger.Discard, "127.0.0.1"),
 		RequireAuth: true, MagicDNSDomain: "lab.ts.net", Logf: logger.Discard,
+	}
+	if beforeStart != nil {
+		beforeStart(control)
 	}
 	control.HTTPTestServer = httptest.NewServer(control)
 	t.Cleanup(control.HTTPTestServer.Close)

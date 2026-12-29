@@ -46,6 +46,12 @@ Go to **Sill Settings → General → Update channel** to switch between Stable 
 
 Each app runs its own Tailscale node. Quitting Sill stops that node. Turning off Tailscale keeps your sign-in. To revoke a node, clear its local identity and remove it from the [Tailscale admin console](https://login.tailscale.com/admin/machines).
 
+### DERP relay proxy on Mac
+
+When you enable the Mac’s built-in Tailscale node, Sill tries to reach DERP relay servers through Clash at `127.0.0.1:7897` by default. In **Sill Settings → Remote Access → Tailscale**, you can turn the proxy off or change the host and port. Use an HTTP or mixed port that accepts plain HTTP CONNECT. Enter only the hostname or IP address, without a URL scheme. Proxy authentication is unsupported. Clicking **Apply** reconnects the Mac node and may interrupt a stream.
+
+Only DERP connections use this proxy. Direct UDP connections between devices, system proxy settings and iOS are unaffected. If the proxy connection fails, Sill connects directly to the relay and tries the proxy again on the next DERP connection. The status shows the most recent DERP connection. Your current stream may use a different route.
+
 ## Following upstream releases
 
 [GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml) is scheduled to check for stable releases and rolling nightlies every 15 minutes. Each channel syncs, tests, builds and publishes independently from the exact upstream release commit. GitHub scheduling and Mac runner availability can delay builds. To start a manual build on `main`, select `stable`, `nightly` or `both`.

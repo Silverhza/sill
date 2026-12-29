@@ -68,3 +68,55 @@ precondition(DoorPolicy.trusts(.remote, alpn: RemoteTLS.sessionALPN, trust))
 trust.hasKey = false
 precondition(!DoorPolicy.trusts(.remote, alpn: RemoteTLS.sessionALPN, trust))
 print("Passed Mac Tailscale port, address, sign-in and Sill admission checks")
+
+var bridgeProxy: (String, Int32)?
+var bridgeAccepts = true
+func SillTSSetDERPProxy(_ address: UnsafeMutablePointer<CChar>, _ port: Int32) -> Int32 {
+    bridgeProxy = (String(cString: address), port)
+    return bridgeAccepts ? 1 : 0
+}
+var bridgeAttempt: String?
+func SillTSDERPStatus() -> UnsafeMutablePointer<CChar>? {
+    bridgeAttempt.flatMap { strdup($0) }
+}
+
+func testDERPProxy() {
+    let domain = "SillProxyTest-\(UUID().uuidString)"
+    let prefs = UserDefaults(suiteName: domain)!
+    defer { prefs.removePersistentDomain(forName: domain) }
+    let initial = MacDERPProxy.load(from: prefs, domain: domain)
+    precondition(initial.enabled && initial.host == "127.0.0.1" && initial.port == 7897)
+    precondition(initial.configureBridge() && bridgeProxy! == ("127.0.0.1", 7897))
+
+    for host in ["", "http://proxy.test", "https://proxy.test", "clash:7897", "u:p@proxy", "[::1]:80",
+                 "1.2.3", "bad..host", "proxy/path", "proxy?query", "one two", "a\u{0}b", "10.0.0.256"] {
+        precondition(MacDERPProxy(enabled: true, host: host, port: "7897") == nil, host)
+    }
+    for port in ["", "0", "-1", "+80", "65536", "1 2", "abc", "７８９７"] {
+        precondition(MacDERPProxy(enabled: true, host: "localhost", port: port) == nil, port)
+    }
+    for host in ["proxy.lan", "localhost", "192.168.1.1", "2001:db8::1", "[::1]"] {
+        let proxy = MacDERPProxy(enabled: true, host: host, port: "65535")!
+        precondition(proxy.configureBridge())
+        precondition(bridgeProxy! == (host == "[::1]" ? "::1" : host, 65535))
+        proxy.save(to: prefs)
+        precondition(MacDERPProxy.load(from: prefs, domain: domain) == proxy)
+    }
+    let disabled = MacDERPProxy(enabled: false, host: "proxy.example", port: "1")!
+    disabled.save(to: prefs)
+    precondition(MacDERPProxy.load(from: prefs, domain: domain) == disabled)
+    precondition(disabled.configureBridge() && bridgeProxy! == ("proxy.example", 0))
+    prefs.set(["host": "invalid://host", "enabled": true, "port": 0], forKey: MacDERPProxy.preference)
+    precondition(!MacDERPProxy.load(from: prefs, domain: domain).enabled)
+    bridgeAccepts = false
+    precondition(!initial.configureBridge())
+    precondition(MacDERPProxy.Attempt.read() == .unknown)
+    for attempt in ["disabled", "waiting", "proxy", "fallback"] {
+        bridgeAttempt = attempt
+        precondition(MacDERPProxy.Attempt.read().rawValue == attempt)
+    }
+    bridgeAttempt = "unexpected"
+    precondition(MacDERPProxy.Attempt.read() == .unknown)
+}
+testDERPProxy()
+print("Passed Mac DERP proxy validation, storage and bridge checks")
