@@ -10,27 +10,27 @@
       "name": "Sill · Tailscale Nightly",
       "bundleIdentifier": "me.saffer.sill",
       "developerName": "Silverhza · Sill fork",
-      "subtitle": "Sill 0.8.0 (4678) · Nightly · 4bb0e6e5 · 未签名 IPA",
+      "subtitle": "Sill 0.8.0 (4679) · Nightly · 4bb0e6e5 · 未签名 IPA",
       "localizedDescription": "从 iPhone 或 iPad 连接 Mac。可在 Sill 内登录 Tailscale，无需占用系统 VPN。",
       "iconURL": "https://raw.githubusercontent.com/Silverhza/sill/4bb0e6e5e47d29ad04da9f1ac5d11b328057d0ec/iOSClient/Assets.xcassets/AppIconPreview.imageset/AppIconPreview.png",
       "versions": [
         {
           "version": "0.8.0",
-          "buildNumber": "4678",
-          "buildVersion": "4678",
-          "date": "2026-12-29T10:08:11Z",
-          "size": 68453599,
-          "localizedDescription": "Sill 0.8.0 (4678) · Nightly · 4bb0e6e5 · 未签名 IPA",
+          "buildNumber": "4679",
+          "buildVersion": "4679",
+          "date": "2026-12-29T10:32:29Z",
+          "size": 68471713,
+          "localizedDescription": "Sill 0.8.0 (4679) · Nightly · 4bb0e6e5 · 未签名 IPA",
           "minOSVersion": "17.0",
           "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa",
-          "sha256": "8d218225a39b0f854685fe67ca59008904550e49f9416a2d90f2452357112bd4"
+          "sha256": "6b1e19df7b2a82d8bd2b176af162e712644cf2b72521426dac50d879ae7cfdd9"
         }
       ],
       "version": "0.8.0",
-      "versionDate": "2026-12-29T10:08:11Z",
-      "versionDescription": "Sill 0.8.0 (4678) · Nightly · 4bb0e6e5 · 未签名 IPA",
+      "versionDate": "2026-12-29T10:32:29Z",
+      "versionDescription": "Sill 0.8.0 (4679) · Nightly · 4bb0e6e5 · 未签名 IPA",
       "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa",
-      "size": 68453599,
+      "size": 68471713,
       "appPermissions": {
         "entitlements": [],
         "privacy": {
