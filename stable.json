@@ -18,7 +18,7 @@
           "version": "0.7.0",
           "buildNumber": "2302",
           "buildVersion": "2302",
-          "date": "2026-12-29T08:30:03Z",
+          "date": "2026-12-29T09:38:14Z",
           "size": 63992627,
           "localizedDescription": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
           "minOSVersion": "17.0",
@@ -27,7 +27,7 @@
         }
       ],
       "version": "0.7.0",
-      "versionDate": "2026-12-29T08:30:03Z",
+      "versionDate": "2026-12-29T09:38:14Z",
       "versionDescription": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
       "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-v0.7.0/Sill-Tailscale-unsigned.ipa",
       "size": 63992627,
