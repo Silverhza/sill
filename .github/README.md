@@ -48,9 +48,14 @@ Stable 和 Nightly 的 IPA 订阅源彼此独立。在 Mac 上切换更新通道
 
 ### 在 Wi-Fi 和 Tailscale 之间切换
 
-在 iOS 端启用内置 Tailscale 后，正常连接已保存的 Mac 时，即使上次走的是 Tailscale，Sill 也会优先通过 Bonjour 查找 Mac，或尝试与当前 Wi-Fi 同一子网的局域网地址。局域网连不上时，Sill 会尝试可用的 Tailscale 地址。如果已启用内置 Tailscale 并保存了这台 Mac 的 Tailscale 地址，选择“远程连接”会优先尝试该地址。
+在 iOS 上启用内置 Tailscale 后，点选已保存的 Mac，Sill 会先通过 Bonjour 查找 Mac，或尝试与当前 Wi-Fi 同一子网的局域网地址。即使上次走的是 Tailscale，也会先尝试局域网。局域网不可达时，Sill 会尝试可用的 Tailscale 地址。
 
-串流途中离开局域网时，如果 Tailscale 可用，Sill 会自动尝试通过它重连。切换时画面和声音可能短暂中断。“节点在线”表示 Tailscale 可用，当前串流仍可能走其他路径。要确认当前串流使用的路径，请查看 Sill 会话设置中的连接信息。
+- **连接前**，Mac 列表中的“优先 Wi-Fi”或“优先 Tailscale”表示先尝试哪条路径。“节点在线”表示 Tailscale 可用。
+- **串流中**，窗口选择栏的齿轮按钮会显示当前路径，例如 Wi-Fi 或 Tailscale。也可以在会话设置中查看连接信息。
+- **离开 Wi-Fi 时**，如果局域网连接中断且 Tailscale 可用，Sill 会自动尝试通过 Tailscale 重连。画面和声音可能短暂中断。
+- **重新接入 Wi-Fi 时**，Sill 会通过可信的 Bonjour 记录尝试连接，也可以从 Mac 签名的地址列表中选用同一子网的 IPv4 地址。确认是同一台 Mac 后，串流会自动切回 Wi-Fi。验证失败时继续使用 Tailscale。正在传输文件时，切换可能会推迟到传输结束。
+
+选择“远程连接”（Connect Remotely）后，Sill 会优先尝试这台 Mac 已保存的 Tailscale 地址。只要还连着当时的 Wi-Fi，Sill 就会保留远程连接，方便测试。离开后再接入 Wi-Fi，Sill 可以自动切回局域网。
 
 两端在应用内各自作为一个 Tailscale 节点运行。退出 Sill 后该端不再提供连接。关闭 Tailscale 会保留登录状态，清除本机身份后可在 [Tailscale 管理后台](https://login.tailscale.com/admin/machines) 撤销节点。
 

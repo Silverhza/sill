@@ -87,11 +87,19 @@ class PublishTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "complete release"):
                 reuse()
 
+    def test_stale_publish(self):
+        for channel, branch in [("stable", "ios-stable"), ("nightly", "main")]:
+            with patch.object(publish, "api", return_value=NEW) as read:
+                with self.assertRaisesRegex(RuntimeError, "Stale"):
+                    publish.require_current("fork/sill", channel, OLD)
+                read.assert_called_once_with("repos/fork/sill/git/ref/heads/" + branch, "--jq", ".object.sha")
+                publish.require_current("fork/sill", channel, NEW)
+
     def test_reuse_only_uploads_mobile_assets(self):
         # Stop immediately before any upload and inspect exactly what was selected.
         with patch.dict(os.environ, GITHUB_ACTIONS="false"), patch.object(publish, "git", self.git), \
                 patch.object(publish, "published", return_value=self.previous), \
-                patch.object(publish, "api", return_value=OLD), \
+                patch.object(publish, "api", side_effect=lambda path, *a: NEW if "/heads/" in path else OLD), \
                 patch.object(publish.subprocess, "run", side_effect=RuntimeError("upload")) as run:
             with self.assertRaisesRegex(RuntimeError, "upload"):
                 publish.publish(NEW, self.root, reuse_mac=True)

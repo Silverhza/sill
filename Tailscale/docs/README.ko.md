@@ -48,9 +48,14 @@ ZIP 파일의 압축을 풀고 기존 버전을 종료한 다음 `Sill.app`을 �
 
 ### Wi-Fi와 Tailscale 간 전환
 
-iOS에서 내장 Tailscale을 켜고 저장된 Mac에 일반적인 방법으로 연결하면 지난번에 Tailscale을 사용했더라도 Bonjour로 찾은 Mac이나 현재 Wi-Fi와 같은 서브넷에 있는 로컬 네트워크 주소를 우선합니다. 로컬 네트워크로 연결할 수 없으면 사용 가능한 Tailscale 주소로 연결을 시도합니다. 내장 Tailscale이 켜져 있고 Mac의 Tailscale 주소가 저장되어 있으면 ‘원격으로 연결’을 선택할 때 해당 주소를 먼저 시도합니다.
+iOS에서 내장 Tailscale을 켜고 저장된 Mac을 누르면 지난번에 Tailscale을 사용했더라도 로컬 네트워크로 먼저 연결을 시도합니다. Sill은 Bonjour로 Mac을 찾거나 현재 Wi-Fi와 같은 서브넷에 있는 LAN 주소를 사용합니다. 로컬 네트워크로 연결할 수 없으면 사용 가능한 Tailscale 주소를 시도합니다.
 
-스트리밍 도중 로컬 네트워크 연결이 끊기면 Tailscale을 사용할 수 있는 경우 자동으로 Tailscale을 통해 재연결을 시도합니다. 이때 영상과 소리가 잠시 끊길 수 있습니다. ‘Node online’은 Tailscale을 사용할 수 있다는 뜻입니다. 실제 스트리밍은 다른 경로를 사용할 수도 있습니다. 실제 스트리밍 경로는 Sill 세션 설정의 연결 정보에서 확인하세요.
+- **연결 전**에 Mac 목록에 표시되는 ‘Wi-Fi first’와 ‘Tailscale first’는 먼저 시도할 경로를 알려 줍니다. ‘Node online’은 Tailscale을 사용할 수 있다는 뜻입니다.
+- **스트리밍 중**에는 창 선택 막대의 톱니바퀴 버튼에 Wi-Fi나 Tailscale 등 현재 사용 중인 경로가 표시됩니다. 세션 설정의 연결 정보에서도 확인할 수 있습니다.
+- **Wi-Fi에서 벗어나** 로컬 네트워크 연결이 끊기면 Tailscale을 사용할 수 있는 경우 자동으로 Tailscale을 통해 재연결을 시도합니다. 영상과 소리가 잠시 끊길 수 있습니다.
+- **Wi-Fi에 다시 연결하면** Sill은 신뢰할 수 있는 Bonjour 정보나 Mac이 서명한 주소 목록에 있는 동일 서브넷의 IPv4 주소로 연결을 시도합니다. 같은 Mac인지 확인되면 스트리밍이 자동으로 Wi-Fi로 전환됩니다. 확인에 실패하면 Tailscale을 계속 사용합니다. 파일 전송 중에는 전송이 끝날 때까지 전환이 미뤄질 수 있습니다.
+
+**원격으로 연결**(Connect Remotely)을 선택하면 해당 Mac의 저장된 Tailscale 주소로 먼저 연결을 시도합니다. 원격 연결을 테스트할 수 있도록 현재 Wi-Fi에 연결되어 있는 동안에는 원격 연결을 유지합니다. Wi-Fi에서 벗어났다가 다시 연결하면 자동으로 로컬 네트워크로 전환할 수 있습니다.
 
 두 기기의 Sill 앱은 각각 하나의 Tailscale 노드로 동작합니다. Sill을 종료한 기기의 노드는 더 이상 연결에 사용할 수 없습니다. Tailscale을 꺼도 로그인 상태는 유지됩니다. 기기에서 로컬 인증 정보를 삭제한 뒤 [Tailscale 관리 콘솔](https://login.tailscale.com/admin/machines)에서 해당 노드를 삭제해 접근 권한을 철회할 수 있습니다.
 

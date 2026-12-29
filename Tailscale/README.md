@@ -13,7 +13,7 @@
 - `merge.sh` 在临时检出中保留集成目录、仓库首页 `.github/README.md` 和目标分支的工作流文件。其余受版本控制的文件逐项对照上游。若有人直接改了上游部分、标签移动或待注入的接口变化，校验会终止构建。
 - 只有隔离的只读编译任务通过后，发布任务才会重建并核对相同 Git 树，追加带上游父提交的同步记录，正常推送到相应分支。发布任务不运行二进制产物。默认 GitHub Actions 令牌即可，无需提供 Tailscale 密钥或 Apple 证书。
 - `publish.py` 检查两端的包标识、版本、构建号、渠道、提交和校验值，发布后验证 GitHub 的文件哈希。正式版独立保留 `ios-vX.Y.Z` 标签，Nightly 只更新 `ios-nightly` 预发布。两种安装包和 SHA-256 也会作为 Actions 产物保留 90 天。
-- iOS 构建号等于从指定上游版本回溯得到的 Git 提交总数加上 `Tailscale/ios-build-offset` 中的偏移量，初始值为 1。基于同一上游提交发布 iOS 修复时，可递增偏移量。本地手动发布时，只有 Mac 构建所需的全部输入都未改变，才可复用上次发布的 Mac 安装包。
+- iOS 构建号等于从指定上游版本回溯得到的 Git 提交总数加上 `Tailscale/ios-build-offset` 中的偏移量，当前为 2。基于同一上游提交发布 iOS 修复时，可递增偏移量。本地手动发布时，只有 Mac 构建所需的全部输入都未改变，才可复用上次发布的 Mac 安装包。
 - `feed.py` 从实际 IPA 读取版本和隐私权限说明，写入 LiveContainer 使用的 `buildNumber` 和 AltStore 使用的 `buildVersion`。每个 Release 附带 JSON。安装包校验通过后，在独立的 [feeds 分支](https://github.com/Silverhza/sill/tree/feeds) 同时更新对应的订阅文件与 Mac 发布信息。Stable 与 Nightly 的 IPA 订阅源各自独立。部分客户端需要手动刷新来源并安装更新。
 
 ## 代码隔离
@@ -28,7 +28,9 @@
 | `Mac/`、`mac-project.py` | Mac 设置、节点生命周期及 SwiftPM 链接。远程访问已开启且 Sill 绑定成功后，才允许从本节点的 Tailscale IP 到本机 `127.0.0.1` 同端口的转发。关闭或换端口会撤销旧授权。Sill 的配对和已签名地址更新会包含节点地址。 |
 | `Updates/` | 独立的 Mac 更新检查、缓存和切换界面。只认 `Silverhza/sill` 对应渠道的标签、状态和固定 ZIP 路径。GitHub API 限流时会读取同一仓库 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，按相同规则验证。用 Git 树 ID 区分同版本的新构建。官方安装器要求原作者的签名，fork 提供 GitHub 下载，由用户自行安装。 |
 
-iOS 启用内置 Tailscale 后，正常连接已保存的 Mac 会优先使用 Bonjour 发现的 Mac，或与当前 Wi-Fi 位于同一子网的局域网地址，即使上次连接走的是 Tailscale。请允许 Sill 访问本地网络。局域网不可达时会尝试 Tailscale。若局域网在串流中断开，且 Tailscale 可用，Sill 会自动尝试重连，串流可能短暂中断。如果已启用内置 Tailscale 并保存了这台 Mac 的 Tailscale 地址，选择“远程连接”（Connect Remotely）会优先尝试该地址。“节点在线”表示 Tailscale 可用，当前串流仍可能走其他路径。
+请允许 Sill 访问本地网络。启用 iOS 内置 Tailscale 后，正常连接已保存的 Mac 时，Sill 会先通过 Bonjour 查找 Mac 或尝试与当前 Wi-Fi 同一子网的局域网地址，再尝试上次连接成功的 Tailscale 地址。连接列表中的“优先 Wi-Fi”和“优先 Tailscale”表示拨号顺序。“节点在线”表示节点可用。串流开始后，窗口选择栏的齿轮按钮和会话设置中的连接信息显示实际路径。
+
+局域网不可达时，Sill 会尝试 Tailscale。串流中 Wi-Fi 连接中断后，若有可用的 Tailscale 地址，Sill 会自动尝试重连，画面和声音可能短暂中断。重新接入 Wi-Fi 后，Sill 会保持 Tailscale 串流，同时通过可信的 Bonjour 记录或 Mac 签名的地址列表中同一子网的 IPv4 地址尝试建立新连接。确认是同一台 Mac 后才会自动切回局域网。文件传输可能使切换推迟。选择“远程连接”（Connect Remotely）会优先尝试已保存的 Tailscale 地址，并在当前 Wi-Fi 上维持远程连接。离开后再接入 Wi-Fi，Sill 才会恢复自动切换。
 
 仅在构建 Mac 版时，`MacProxy/prepare.py` 将锁定版本的 Tailscale 解压到 `.build/ts-mac/`，校验版本号和 DERP 客户端源码的 SHA-256 后，在副本上应用修改。Go 通过 `-modfile` 引用该副本。升级 Tailscale 时须复查接入点和哈希值。代理仅用于 DERP 中继，整个连接建立过程（含 HTTP CONNECT 和 TLS）限时 3 秒。失败时直接连接中继服务器。若代理连接成功后 5 秒内断线重连，也会先直连一次，之后新建连接再尝试代理。应用设置会重连节点。设备间的 UDP 直连、系统代理设置和 iOS 端均不受影响。
 

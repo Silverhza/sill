@@ -28,6 +28,12 @@ def stage(app):
         c = hook(c, method, method + "\n        if reconnected, let source = reconnect?.lanSource { resumeSource = source }")
     c = hook(c, "    struct Reconnect {\n", "    struct Reconnect {\n" + fields)
 
+    c = hook(c, "    struct Session {\n", "    struct Session {\n        var lanTapListing: Double? = nil\n")
+    tapped = "session = Session(route: peerToPeer ? .direct : .network, macID: macID, bonjourName: bonjourName, home: trust, row: row,\n                          endpoint: endpoint)"
+    c = hook(c, tapped, tapped + "\n        session?.lanTapListing = bonjourName.flatMap { sightings.since[$0] }")
+    timeout = "                self.tearDown(status: DiscoveryPolicy.HomeCopy.noAnswer(mac: name))"
+    c = hook(c, timeout, "                if self.recoverTimedOutLAN() { return }\n" + timeout)
+
     # Retain all the original address validation, typed/remembered flags,
     # port overrides and deduplication before partitioning by transport.
     r = hook(r, "static func localIPv4Networks()", "static func localIPv4Networks(lanOnly: Bool = false)")
@@ -47,12 +53,12 @@ def stage(app):
     r = hook(r, pair, "        startPairing(candidates: lanCandidates(candidates, intent: .automatic), pin: link.fingerprint,")
 
     loss = "        tearDown(status: outcome.text)\n        reconnect = outcome.reconnect ? lostReconnect(session: s, saved: saved, name: name, remoteAllowed: outcome.remoteAllowed,"
-    before = "        let lostLAN = goodbye == nil && end == nil && lossOfPairedLAN(s, saved: saved)\n"
+    before = "        let lostLAN = goodbye == nil && (end == nil || end == .noWindowList) && lossOfPairedLAN(s, saved: saved, error: error)\n        let failedLANTap = lostLAN && !connected\n"
     if needs_resume:
         before += "        let lanSource: StreamSource? = lostLAN && active != .none ? active : nil\n"
     r = hook(r, loss, before + loss)
     created = "afterQuit: goodbye?.reason == Goodbye.quit) : nil"
-    after = "\n        reconnect?.lostLAN = lostLAN"
+    after = "\n        reconnect?.lostLAN = lostLAN\n        if failedLANTap { self.recordFailedLANTap(s) }"
     if needs_resume:
         after += "\n        reconnect?.lanSource = lanSource"
     r = hook(r, created, created + after)
