@@ -1,0 +1,117 @@
+name: Build one Sill release
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        required: true
+        type: string
+
+concurrency:
+  group: sill-ios-${{ inputs.channel }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      revision: ${{ steps.check.outputs.revision }}
+      base: ${{ steps.check.outputs.base }}
+      branch: ${{ steps.check.outputs.branch }}
+      label: ${{ steps.check.outputs.label }}
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: Tailscale
+          persist-credentials: false
+      - name: Resolve the published release
+        id: check
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Tailscale/release.py "$CHANNEL"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    outputs:
+      tree: ${{ steps.source.outputs.tree }}
+      changed: ${{ steps.source.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select Xcode
+        uses: ./.github/actions/select-xcode
+        with:
+          version: '27'
+          allow-beta: 'true'
+      - name: Stage the official source with the isolated iOS integration
+        id: source
+        env:
+          BASE: ${{ needs.check.outputs.base }}
+          TAG: ${{ needs.check.outputs.tag }}
+          REVISION: ${{ needs.check.outputs.revision }}
+        run: |
+          Tailscale/merge.sh "$BASE" "$TAG" "$REVISION"
+          tree="$(git write-tree)"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          if [[ "$tree" != "$(git rev-parse "$BASE^{tree}")" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: Tailscale/Bridge/go.sum
+      - name: Check Swift routing and login links
+        run: Tailscale/Tests/run.sh
+      - name: Test two userspace nodes on a local test network
+        working-directory: Tailscale/Bridge
+        run: go test -mod=readonly -tags=ts_omit_logtail -timeout=3m ./...
+      - name: Build and verify unsigned iPhone and iPad app
+        run: Tailscale/build.sh
+      - name: Upload IPA and SHA-256
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Sill-${{ needs.check.outputs.label }}-Tailscale-unsigned
+          path: |
+            .build/tailscale/Sill-${{ needs.check.outputs.label }}-Tailscale-unsigned.ipa
+            .build/tailscale/Sill-${{ needs.check.outputs.label }}-Tailscale-unsigned.ipa.sha256
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 90
+
+  sync:
+    needs: [check, build]
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # No build, upstream scripts or downloaded artifacts in the write job.
+      - name: Publish only the tested source tree
+        env:
+          BASE: ${{ needs.check.outputs.base }}
+          TAG: ${{ needs.check.outputs.tag }}
+          REVISION: ${{ needs.check.outputs.revision }}
+          BRANCH: ${{ needs.check.outputs.branch }}
+          TREE: ${{ needs.build.outputs.tree }}
+        run: |
+          Tailscale/merge.sh "$BASE" "$TAG" "$REVISION"
+          test "$(git write-tree)" = "$TREE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit="$(git commit-tree "$TREE" -p "$BASE" -p "$REVISION" -m "Sync Saffsanity/sill $TAG ($REVISION)")"
+          git push origin "$commit:refs/heads/$BRANCH"

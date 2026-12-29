@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$PWD/.build/tailscale"
 src="$out/source/iOSClient"
+read -r tag revision < Tailscale/upstream
+echo "Building Saffsanity/sill $tag ($revision)"
+git diff --exit-code --stat "$revision" -- . ':!Tailscale' ':!.github/workflows'
 mkdir -p "$out"
 python3 Tailscale/prepare.py
 
@@ -21,7 +24,7 @@ python3 Tailscale/prepare.py
 xcodebuild -project "$src/Sill.xcodeproj" -scheme Sill -configuration Release \
     -destination "generic/platform=iOS" -derivedDataPath "$out/DerivedData" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-    CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" ARCHS=arm64 build
+    CURRENT_PROJECT_VERSION="$(git rev-list --count "$revision")" ARCHS=arm64 build
 
 app="$out/Payload/Sill.app"
 rm -rf "$out/Payload"
@@ -33,13 +36,19 @@ if codesign -d "$app" 2>/dev/null; then
     echo "Unexpected signature on Sill.app" >&2
     exit 1
 fi
+version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")"
+if [[ "$tag" != nightly && "v$version" != "$tag" ]]; then
+    echo "Expected $tag, built $version" >&2
+    exit 1
+fi
 xcrun lipo -verify_arch arm64 "$app/Sill"
 # Catch an upstream change that silently drops our archive from the main app.
 xcrun nm "$app/Sill" > "$out/symbols.txt"
 grep -q ' _SillTSForward$' "$out/symbols.txt"
 cd "$out"
-rm -f Sill-Tailscale-unsigned.ipa
-COPYFILE_DISABLE=1 /usr/bin/zip -qry Sill-Tailscale-unsigned.ipa Payload
-unzip -tq Sill-Tailscale-unsigned.ipa
-shasum -a 256 Sill-Tailscale-unsigned.ipa | tee Sill-Tailscale-unsigned.ipa.sha256
-echo "$out/Sill-Tailscale-unsigned.ipa"
+ipa="Sill-$tag-${revision:0:8}-Tailscale-unsigned.ipa"
+rm -f "$ipa"
+COPYFILE_DISABLE=1 /usr/bin/zip -qry "$ipa" Payload
+unzip -tq "$ipa"
+shasum -a 256 "$ipa" | tee "$ipa.sha256"
+echo "$out/$ipa"

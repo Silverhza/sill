@@ -187,8 +187,8 @@ private struct TailscaleSettings: View {
                 }
 
                 Section(words("Connect to your Mac", "连接你的 Mac")) {
-                    Text(words("On your Mac, join the same tailnet and turn on Remote Access in Sill. Pair as usual. If needed, add the Mac’s 100.x address or full .ts.net name from its menu.",
-                               "在 Mac 上加入同一 Tailscale 网络，打开 Sill 的“远程访问”并正常配对。如有需要，在已配对 Mac 的菜单中添加它的 100.x 地址或完整的 .ts.net 域名。"))
+                    Text(words("On your Mac, join the same tailnet and turn on Remote Access in Sill. Pair as usual, or enter the Mac’s 100.x address or full .ts.net name when pairing by code.",
+                               "在 Mac 上加入同一 Tailscale 网络，打开 Sill 的“远程访问”并正常配对。手动配对时，可填写 Mac 的 100.x 地址或完整的 .ts.net 域名。"))
                 }
 
                 Section {

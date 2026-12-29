@@ -3,7 +3,6 @@
 from pathlib import Path
 import plistlib
 import shutil
-import subprocess
 
 overlay = Path(__file__).resolve().parent
 root = overlay.parent
@@ -13,8 +12,54 @@ app = work / "iOSClient"
 
 def replace(text, anchor, new, count=1):
     if text.count(anchor) != count:
-        raise SystemExit(f"Upstream changed the Xcode project. Check the hook for {anchor!r}")
+        raise SystemExit(f"Upstream changed. Check the iOS hook for {anchor!r}")
     return text.replace(anchor, new)
+
+
+def integrate():
+    view = app / "ContentView.swift"
+    text = replace(view.read_text(), "            client.startRemote()",
+                   "            _ = SillTailscale.shared\n            client.startRemote()")
+    text = replace(text, "        Button(action: unfold) {",
+                   "        TailscaleSettingsRow()\n        Button(action: unfold) {")
+    view.write_text(text)
+
+    # Both pairing and sessions use this one dial site. Preserve the upstream
+    # TLS parameter builder, including any diagnostic wrappers around it.
+    connector = app / "RemoteConnector.swift"
+    text = replace(connector.read_text(), "    private final class Attempt {", """    private final class Attempt {
+        var embedded = false
+        var usedTunnel: Bool? {
+            embedded ? true : connection.currentPath.map { $0.usesInterfaceType(.other) }
+        }""")
+    text = replace(text, "        let connection = NWConnection(host: NWEndpoint.Host(candidate.host), port: port,", """        guard let route = TailscaleRoute.resolve(candidate.host, port: port) else {
+            results.append((.noAnswer, candidate))
+            startNext()
+            return
+        }
+        let connection = NWConnection(host: route.host, port: route.port,""")
+    text = replace(text, "        attempts.append(attempt)",
+                   "        attempt.embedded = route.embedded\n        attempts.append(attempt)")
+    text = replace(text, "            onWinner?(Winner(connection: c, candidate: attempt.candidate,", """            var winner = attempt.candidate
+            if attempt.embedded {
+                winner.kind = MacAddress.vpn
+                winner.via = "Tailscale"
+            }
+            onWinner?(Winner(connection: c, candidate: winner,""")
+    text = replace(text, "usedTunnel: c.currentPath?.usesInterfaceType(.other)", "usedTunnel: attempt.usedTunnel")
+    for obj in ("attempt", "a"):
+        text = replace(text, obj + ".connection.currentPath.map { $0.usesInterfaceType(.other) }",
+                       obj + ".usedTunnel")
+
+    # Dial reports were added after 0.7.0. The OS sees only our loopback leg.
+    report = app / "DialReport.swift"
+    if report.exists():
+        text = replace(text, "way: attempt.connection.currentPath.map(Self.way)",
+                       'way: attempt.embedded ? DialReport.Way(tunnel: true, names: ["tsnet"]) : attempt.connection.currentPath.map(Self.way)')
+        report.write_text(replace(report.read_text(), 'if way.tunnel { return "through your VPN" }',
+                                  'if way.names == ["tsnet"] { return "through in-app Tailscale" }\n'
+                                  '        if way.tunnel { return "through your VPN" }'))
+    connector.write_text(text)
 
 
 def configure():
@@ -31,13 +76,15 @@ def configure():
         if "B0B31000" not in sibling:
             raise SystemExit("Check RemoteConnector.swift project IDs")
         text = replace(text, line, line + sibling)
-    text = replace(text, "CODE_SIGN_ENTITLEMENTS = Sill.entitlements;",
-                   'CODE_SIGN_ENTITLEMENTS = Sill.entitlements;\n'
-                   '\t\t\t\tSWIFT_OBJC_BRIDGING_HEADER = "libSillTS.h";', 2)
-    text = replace(text, '"-Wl,-stack_size,0x1000000",',
-                   '"-Wl,-stack_size,0x1000000",\n'
-                   '\t\t\t\t\t"$(SRCROOT)/libSillTS.a",\n'
-                   '\t\t\t\t\t"-lresolv", "-framework", "SystemConfiguration",', 2)
+    bundle = "PRODUCT_BUNDLE_IDENTIFIER = me.saffer.sill;"
+    bridge = 'SWIFT_OBJC_BRIDGING_HEADER = "libSillTS.h";'
+    flags = '"$(SRCROOT)/libSillTS.a", "-lresolv", "-framework", "SystemConfiguration",'
+    # Newer Sill versions already set additional stack size flags.
+    if "OTHER_LDFLAGS =" in text:
+        text = replace(text, "OTHER_LDFLAGS = (", "OTHER_LDFLAGS = (\n\t\t\t\t\t" + flags, 2)
+    else:
+        bridge += '\n\t\t\t\tOTHER_LDFLAGS = ("$(inherited)", ' + flags + ');'
+    text = replace(text, bundle, bundle + "\n\t\t\t\t" + bridge, 2)
     project.write_text(text)
     # The upstream declaration describes the original Apple-only crypto stack.
     for name in ["Info.plist", "Info-Debug.plist"]:
@@ -55,10 +102,7 @@ if __name__ == "__main__":
     for folder in ["Sources", "Packaging", "iOSClient"]:
         shutil.copytree(root / folder, work / folder, symlinks=True,
                         ignore=shutil.ignore_patterns("xcuserdata", "DerivedData", ".build"))
-    # git apply, inside a repository, would otherwise scope the patch to the
-    # checkout. Supply the generated directory relative to the repository root.
-    subprocess.run(["git", "apply", "--directory=" + str(work.relative_to(root)),
-                    str(overlay / "Integration.patch")], cwd=root, check=True)
     shutil.copy2(overlay / "SillTailscale.swift", app)
+    integrate()
     configure()
     print(f"Prepared {app}")
