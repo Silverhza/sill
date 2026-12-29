@@ -11,7 +11,7 @@
 - `merge.sh` 在临时检出中保留集成目录、仓库首页 `.github/README.md` 和目标分支的工作流文件。其余受版本控制的文件逐项对照上游。若有人直接改了上游部分、标签移动或待注入的接口变化，校验会终止构建。
 - 只有隔离的只读编译任务通过后，发布任务才会重建并核对相同 Git 树，追加带上游父提交的同步记录，正常推送到相应分支。发布任务不运行二进制产物。默认 GitHub Actions 令牌即可，无需提供 Tailscale 密钥或 Apple 证书。
 - `publish.py` 检查两端的包标识、版本、构建号、渠道、提交和校验值，发布后验证 GitHub 的文件哈希。正式版独立保留 `ios-vX.Y.Z` 标签，Nightly 只更新 `ios-nightly` 预发布。两种安装包和 SHA-256 也会作为 Actions 产物保留 90 天。
-- `feed.py` 从实际 IPA 读取版本和隐私权限说明，写入 LiveContainer 使用的 `buildNumber` 和 AltStore 使用的 `buildVersion`。每个 Release 附带 JSON。安装包校验通过后，只在独立的 [feeds 分支](https://github.com/Silverhza/sill/tree/feeds) 更新对应的订阅文件。相同上游提交的手动重打包沿用构建号，部分订阅工具需要手动刷新和安装。
+- `feed.py` 从实际 IPA 读取版本和隐私权限说明，写入 LiveContainer 使用的 `buildNumber` 和 AltStore 使用的 `buildVersion`。每个 Release 附带 JSON。安装包校验通过后，在独立的 [feeds 分支](https://github.com/Silverhza/sill/tree/feeds) 同时更新对应的订阅文件与 Mac 发布信息。相同上游提交的手动重打包沿用构建号，部分订阅工具需要手动刷新和安装。
 
 ## 代码隔离
 
@@ -22,7 +22,7 @@
 | `Bridge/` | [tsnet](https://tailscale.com/docs/features/tsnet) 以 Go 静态库链接到两端，不创建系统 VPN。iOS 只拨号，macOS 专用文件接收入站连接。两端沿用 Sill 的 TLS、证书固定和配对。 |
 | `prepare.py`、`SillTailscale.swift` | iOS 连接页面、登录状态和拨号适配。用户启用后，远程连接的 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`、`*.ts.net` 候选地址只从已授权节点表解析。经一次性的回环端口转发，失败时可继续尝试其他候选地址。 |
 | `Mac/`、`mac-project.py` | Mac 设置、节点生命周期及 SwiftPM 链接。远程访问已开启且 Sill 绑定成功后，才允许从本节点的 Tailscale IP 到本机 `127.0.0.1` 同端口的转发。关闭或换端口会撤销旧授权。Sill 的配对和已签名地址更新会包含节点地址。 |
-| `Updates/` | 独立的 Mac 更新检查、缓存和切换界面。只认 `Silverhza/sill` 对应渠道的标签、状态和固定 ZIP 路径。用 Git 树 ID 区分同版本的新构建。官方安装器要求原作者的签名，fork 提供 GitHub 下载，由用户自行安装。 |
+| `Updates/` | 独立的 Mac 更新检查、缓存和切换界面。只认 `Silverhza/sill` 对应渠道的标签、状态和固定 ZIP 路径。GitHub API 限流时会读取同一仓库 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，按相同规则验证。用 Git 树 ID 区分同版本的新构建。官方安装器要求原作者的签名，fork 提供 GitHub 下载，由用户自行安装。 |
 
 登录状态保存在应用支持目录中，并排除系统备份。Mac 使用 `~/Library/Application Support/SillTsnet-Mac/`，iOS 使用应用私有目录。升级 Go 模块时需复查 `NetstackDialTCP` 和监听行为，并重跑测试。
 
