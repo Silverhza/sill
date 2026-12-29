@@ -1,5 +1,7 @@
 # Sill · 内置 Tailscale
 
+**简体中文** · [English](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/README.en.md) · [繁體中文](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/README.zh-Hant.md) · [日本語](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/README.ja.md) · [한국어](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/README.ko.md)
+
 用 iPhone 或 iPad 远程连接自己的 Mac。这个 [Sill](https://github.com/Saffsanity/sill) 非官方分支把 Tailscale 集成到两端的应用内。**无需单独安装 Tailscale，也不占用系统 VPN**。开关默认关闭，只为 Sill 的远程连接提供网络。
 
 ## 下载

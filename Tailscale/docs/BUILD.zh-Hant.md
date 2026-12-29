@@ -1,0 +1,45 @@
+# Sill 的 Tailscale 整合與發布流程
+
+[简体中文](https://github.com/Silverhza/sill/blob/main/Tailscale/README.md) · [English](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.en.md) · **繁體中文** · [日本語](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.ja.md) · [한국어](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.ko.md)
+
+[下載、LiveContainer 訂閱來源、安裝與配對](README.zh-Hant.md) · [執行 GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml)
+
+## 同步策略
+
+[main](https://github.com/Silverhza/sill/tree/main) 追蹤官方 Nightly，[ios-stable](https://github.com/Silverhza/sill/tree/ios-stable) 追蹤正式版。後者沿用最初的分支名稱，現在也包含 Mac 版。兩個分支各自以 `Tailscale/upstream` 記錄上游標籤和提交。整合程式碼以 `main:Tailscale/` 為準。修改後，手動選擇 `both` 即可重新建置兩個頻道的版本。
+
+- 系統在每小時的第 7、22、37、52 分鐘各檢查一次，實際執行時間取決於 GitHub 排程。同步流程只處理已發布的版本。正式版依 `vX.Y.Z` 標籤辨識，若有多個版本待處理，每次依版本順序處理一個。Nightly 會從[官方版本說明](https://github.com/Saffsanity/sill/releases/tag/nightly)讀取提交 ID，建置時再與實際標籤核對。若 Nightly 標籤在兩次檢查之間多次移動，就無法補發已被取代的中間版本。
+- `release.py` 選擇版本並檢查安裝套件、校驗檔與訂閱來源。若檔案完整且上游版本未變，就會略過建置。手動執行時，會取得所選頻道的最新版本並強制重新封裝。若 GitHub 因儲存庫長期沒有活動而暫停排程，可在 Actions 重新啟用。
+- `merge.sh` 在暫時簽出的工作目錄中保留整合目錄、儲存庫首頁 `.github/README.md` 和目標分支的工作流程檔案。其餘納入版本控制的檔案都會逐一與上游比對。若有人直接修改上游檔案、標籤指向的提交變動，或整合所需的介面有變更，檢查程序就會中止建置。
+- 隔離的唯讀編譯工作通過後，發布工作才會重建並核對相同的 Git 樹，新增一筆以上游提交為父提交之一的同步記錄，再以一般方式推送到對應分支。發布工作不會執行編譯產生的二進位檔。使用 GitHub Actions 預設的權杖即可，無須提供 Tailscale 金鑰或 Apple 憑證。
+- `publish.py` 檢查兩端的套件識別碼、版本、組建編號、頻道、提交與校驗值，發布後再驗證 GitHub 上的檔案雜湊值。每個正式版各自保留 `ios-vX.Y.Z` 標籤，Nightly 則只更新 `ios-nightly` 預覽版。兩種安裝套件和 SHA-256 校驗檔也會以 Actions 成品的形式保留 90 天。
+- `feed.py` 從實際的 IPA 讀取版本和隱私權使用說明，寫入 LiveContainer 使用的 `buildNumber` 與 AltStore 使用的 `buildVersion`。每個發行版本都附有 JSON 檔。安裝套件通過驗證後，流程會在獨立的 [feeds 分支](https://github.com/Silverhza/sill/tree/feeds)同步更新該頻道的訂閱檔與 Mac 版發布資訊。手動重新封裝相同的上游提交時，會沿用原本的組建編號，部分訂閱工具需要手動重新整理並安裝。
+
+## 程式碼隔離
+
+上游的 `Sources/`、`iOSClient/`、`Package.swift`、封裝指令稿，以及根目錄的 README 均維持原樣。直接建置上游專案會得到原版 Sill。下列指令稿只會修改 `.build/` 內的副本。
+
+| 目錄或指令稿 | 用途 |
+| --- | --- |
+| `Bridge/` | 將 [tsnet](https://tailscale.com/docs/features/tsnet) 以 Go 靜態函式庫的形式連結到兩端，不會建立系統 VPN。iOS 只負責發起連線，macOS 專用檔案則負責接收入站連線。兩端都沿用 Sill 的 TLS、憑證釘選與配對機制。 |
+| `prepare.py`、`SillTailscale.swift` | 整合 iOS 連線畫面、登入狀態與連線邏輯。使用者啟用功能後，遠端連線的 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`、`*.ts.net` 候選位址只會透過已授權的節點清單解析。連線經由一次性的本機回送連接埠轉送。若連線失敗，仍可嘗試其他候選位址。 |
+| `Mac/`、`mac-project.py` | 處理 Mac 設定、節點生命週期及 SwiftPM 連結。只有在「遠端存取」已開啟且 Sill 成功繫結連接埠後，才會允許將送往此節點 Tailscale IP 的連線轉送至本機 `127.0.0.1` 的相同連接埠。關閉遠端存取或更換連接埠會撤銷原有授權。Sill 的配對資訊和經過簽署的位址更新都會包含節點位址。 |
+| `Updates/` | 提供獨立的 Mac 版更新檢查、快取與頻道切換介面。只接受 `Silverhza/sill` 對應頻道的標籤、狀態和固定 ZIP 路徑。若 GitHub API 限制請求頻率，則改讀同一儲存庫 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，並套用相同的驗證規則。透過 Git 樹 ID 區分同一版本的不同組建。官方安裝程式要求原作者的簽章，因此本分支提供 GitHub 下載連結，供使用者自行安裝。 |
+
+登入狀態保存在應用程式支援目錄中，並排除於系統備份之外。Mac 使用 `~/Library/Application Support/SillTsnet-Mac/`，iOS 使用 App 的私有目錄。升級 Go 模組時，請重新檢查 `NetstackDialTCP` 與監聽器的行為，並重新執行測試。
+
+## 在本機重現建置流程
+
+在配備 Apple 晶片的 Mac 上安裝 Xcode 27.1 或更新的相容版本、Python 3，以及 Go 1.27.4 或更新版本。請完整複製儲存庫，保留 Git 歷史記錄。切換到對應分支後，在儲存庫根目錄執行下列指令。
+
+```bash
+Tailscale/Tests/run.sh
+Tailscale/Mac/test.sh
+Tailscale/Updates/test.sh
+(cd Tailscale/Bridge && go test -race -tags=ts_omit_logtail ./...)
+python3 -m unittest discover -s Tailscale/Tests -p 'test_*.py'
+Tailscale/build.sh
+Tailscale/mac-build.sh
+```
+
+IPA、Mac 通用版 ZIP 和校驗檔都位於 `.build/tailscale/`。測試會使用本機控制服務和真正的 tsnet 節點，無須個人帳號。使用 `xcrun simctl list devices available` 找到可用的 iOS 模擬器，再執行 `Tailscale/Tests/Simulator/run.sh <UDID>`，即可測試本機授權、IPv4、IPv6、MagicDNS、TLS 1.3、憑證釘選與重新啟動。要測試完整串流，仍需兩台實體裝置及相應的授權。

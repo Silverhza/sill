@@ -1,5 +1,7 @@
 # Sill 的 Tailscale 集成和发布流程
 
+**简体中文** · [English](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.en.md) · [繁體中文](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.zh-Hant.md) · [日本語](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.ja.md) · [한국어](https://github.com/Silverhza/sill/blob/main/Tailscale/docs/BUILD.ko.md)
+
 [下载、LiveContainer 订阅源、安装与配对](https://github.com/Silverhza/sill#readme) · [运行 GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml)
 
 ## 同步策略
