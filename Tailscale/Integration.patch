@@ -1,0 +1,88 @@
+diff --git a/iOSClient/ContentView.swift b/iOSClient/ContentView.swift
+index e8f19c69..a087899c 100644
+--- a/iOSClient/ContentView.swift
++++ b/iOSClient/ContentView.swift
+@@ -68,4 +68,5 @@ struct ContentView: View {
+             SecondWindow.openFromLaunchArgument()   // -SillSecondWindow 1
+             #endif
++            _ = SillTailscale.shared
+             setup.watch(client)
+             client.startBrowsing()               // with the setup on screen: once it lets it (SetupMemory.holdsSearch)
+@@ -1993,4 +1994,6 @@ struct ConnectScreen: View {
+         }
+
++        TailscaleSettingsRow()
++
+         // Always the last line, from the first frame, so nothing moves when it is needed.
+         Button(action: unfold) {
+diff --git a/iOSClient/DialReport.swift b/iOSClient/DialReport.swift
+index f9325fef..b8ccfcb9 100644
+--- a/iOSClient/DialReport.swift
++++ b/iOSClient/DialReport.swift
+@@ -83,4 +83,5 @@ struct DialReport: Equatable {
+     /// address alone. Nil when the path names nothing a person would know.
+     static func words(_ way: Way, to candidate: RemoteDialPolicy.Candidate) -> String? {
++        if way.names == ["tsnet"] { return "through in-app Tailscale" }
+         if way.tunnel { return "through your VPN" }
+         let over: String
+diff --git a/iOSClient/RemoteConnector.swift b/iOSClient/RemoteConnector.swift
+index 4bc1db62..d1cbbb9d 100644
+--- a/iOSClient/RemoteConnector.swift
++++ b/iOSClient/RemoteConnector.swift
+@@ -47,4 +47,8 @@ final class RemoteConnector {
+         let candidate: RemoteDialPolicy.Candidate
+         let connection: NWConnection
++        var embedded = false
++        var usedTunnel: Bool? {
++            embedded ? true : connection.currentPath.map { $0.usesInterfaceType(.other) }
++        }
+         let started = ProcessInfo.processInfo.systemUptime
+         var ended = false
+@@ -133,7 +137,13 @@ final class RemoteConnector {
+         let others: [Data] = { if case .session = mode { return successors[candidate.key] ?? [] }; return [] }()
+         let tls = DeviceTLS.options(identity: identity, alpn: alpn, pin: pin, queue: queue, alsoAccept: others)
+-        let connection = NWConnection(host: NWEndpoint.Host(candidate.host), port: port,
++        guard let route = TailscaleRoute.resolve(candidate.host, port: port) else {
++            results.append((.noAnswer, candidate))
++            startNext()
++            return
++        }
++        let connection = NWConnection(host: route.host, port: route.port,
+                                       using: DeviceTLS.observe(RemoteTLS.parameters(tls: tls, dialing: true), route: "remote"))
+         let attempt = Attempt(candidate, connection)
++        attempt.embedded = route.embedded
+         attempts.append(attempt)
+         connection.stateUpdateHandler = { [weak self, weak attempt] state in
+@@ -172,6 +182,8 @@ final class RemoteConnector {
+             }
+             note(attempt, nil, connected: true)
+-            onWinner?(Winner(connection: c, candidate: attempt.candidate, fingerprint: fp,
+-                             usedTunnel: c.currentPath?.usesInterfaceType(.other) ?? false, report: report))
++            var winner = attempt.candidate
++            if attempt.embedded { winner.kind = MacAddress.vpn; winner.via = "Tailscale" }
++            onWinner?(Winner(connection: c, candidate: winner, fingerprint: fp,
++                             usedTunnel: attempt.usedTunnel ?? false, report: report))
+         case .waiting(let error), .failed(let error):
+             end(attempt, Self.end(of: error))
+@@ -188,5 +200,5 @@ final class RemoteConnector {
+         attempt.ended = true
+         note(attempt, how)
+-        let usedTunnel = attempt.connection.currentPath.map { $0.usesInterfaceType(.other) }
++        let usedTunnel = attempt.usedTunnel
+         attempt.connection.cancel()
+         if let how, let failure = RemoteDialPolicy.classify(how, candidate: attempt.candidate, usedTunnel: usedTunnel) {
+@@ -206,5 +218,5 @@ final class RemoteConnector {
+             note(a, .timeout)
+             a.connection.cancel()
+-            results.append((RemoteDialPolicy.classify(.timeout, candidate: a.candidate, usedTunnel: a.connection.currentPath.map { $0.usesInterfaceType(.other) }) ?? .noAnswer, a.candidate))
++            results.append((RemoteDialPolicy.classify(.timeout, candidate: a.candidate, usedTunnel: a.usedTunnel) ?? .noAnswer, a.candidate))
+         }
+         finish()
+@@ -223,5 +235,6 @@ final class RemoteConnector {
+     /// One attempt's way as iOS had it, before its connection is let go, and how it ended (nil: Sill let it go).
+     private func note(_ attempt: Attempt, _ how: RemoteDialPolicy.End?, connected: Bool = false) {
+-        attempt.noted = DialReport.Attempt(candidate: attempt.candidate, way: attempt.connection.currentPath.map(Self.way),
++        let way = attempt.embedded ? DialReport.Way(tunnel: true, names: ["tsnet"]) : attempt.connection.currentPath.map(Self.way)
++        attempt.noted = DialReport.Attempt(candidate: attempt.candidate, way: way,
+                                            seconds: ProcessInfo.processInfo.systemUptime - attempt.started, end: how, connected: connected)
+     }
