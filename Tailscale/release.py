@@ -43,14 +43,36 @@ def select_nightly(release):
     return match[1]
 
 
+def asset_name(tag):
+    return "Sill-Tailscale-nightly-unsigned.ipa" if tag == "nightly" else "Sill-Tailscale-unsigned.ipa"
+
+
+def published(repo, tag):
+    result = subprocess.run(["gh", "api", f"repos/{repo}/releases/tags/ios-{tag}"],
+                            capture_output=True, text=True)
+    if result.returncode and "HTTP 404" in result.stderr:
+        return None
+    result.check_returncode()
+    return json.loads(result.stdout)
+
+
+def complete(release, revision):
+    if not release or release["draft"] or f"<!-- sill-source: {revision} -->" not in release["body"]:
+        return False
+    names = {asset["name"] for asset in release["assets"] if asset["state"] == "uploaded" and asset["size"]}
+    asset = asset_name(release["tag_name"][4:])
+    return {asset, asset + ".sha256"} <= names
+
+
 def check(channel):
     branch = BRANCHES[channel]
     repo = os.environ.get("GITHUB_REPOSITORY", "Silverhza/sill")
     event = os.environ.get("GITHUB_EVENT_NAME", "schedule")
-    if branch == "main" and os.environ.get("GITHUB_SHA"):
-        base = os.environ["GITHUB_SHA"]
-    else:
-        base = api(f"repos/{repo}/git/ref/heads/{branch}", "--jq", ".object.sha")
+    main = api(f"repos/{repo}/git/ref/heads/main", "--jq", ".object.sha")
+    if event == "schedule" and main != os.environ.get("GITHUB_SHA", main):
+        print("A newer run updated main while this schedule was queued. Skipping the stale run.")
+        return
+    base = main if branch == "main" else api(f"repos/{repo}/git/ref/heads/{branch}", "--jq", ".object.sha")
     current, old = api(f"repos/{repo}/contents/Tailscale/upstream?ref={base}",
                        "-H", "Accept: application/vnd.github.raw+json").split()
     if channel == "nightly":
@@ -62,10 +84,11 @@ def check(channel):
         pages = json.loads(api(f"repos/{UPSTREAM}/releases?per_page=100", "--paginate", "--slurp"))
         tag = select_stable([r for page in pages for r in page], current, latest=event == "workflow_dispatch")
         # Resolve annotated tags to commits as well as lightweight tags.
-        revision = old if tag == current else api(f"repos/{UPSTREAM}/commits/{tag}", "--jq", ".sha")
+        revision = api(f"repos/{UPSTREAM}/commits/{tag}", "--jq", ".sha")
     if not all(re.fullmatch("[0-9a-f]{40}", value) for value in (base, old, revision)):
         raise ValueError("Expected full commit IDs")
-    build = event != "schedule" or (tag, revision) != (current, old)
+    build = (event != "schedule" or (tag, revision) != (current, old)
+             or not complete(published(repo, tag), revision))
     print(f"{branch} at {current} {old[:12]}, selected {tag} {revision[:12]}, build={build}")
     if "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
