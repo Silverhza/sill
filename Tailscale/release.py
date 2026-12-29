@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Select published Sill releases without using the head of a development branch."""
+import hashlib
 import json
 import os
 import re
@@ -47,6 +48,22 @@ def asset_name(tag):
     return "Sill-Tailscale-nightly-unsigned.ipa" if tag == "nightly" else "Sill-Tailscale-unsigned.ipa"
 
 
+def channel_for(tag):
+    return "nightly" if tag == "nightly" else "stable"
+
+
+def mac_name(tag):
+    return "Sill-Tailscale-macOS-nightly.zip" if tag == "nightly" else "Sill-Tailscale-macOS.zip"
+
+
+def feed_name(tag):
+    return channel_for(tag) + ".json"
+
+
+def feed_url(repo, tag):
+    return f"https://raw.githubusercontent.com/{repo}/feeds/{feed_name(tag)}"
+
+
 def published(repo, tag):
     result = subprocess.run(["gh", "api", f"repos/{repo}/releases/tags/ios-{tag}"],
                             capture_output=True, text=True)
@@ -60,8 +77,29 @@ def complete(release, revision):
     if not release or release["draft"] or f"<!-- sill-source: {revision} -->" not in release["body"]:
         return False
     names = {asset["name"] for asset in release["assets"] if asset["state"] == "uploaded" and asset["size"]}
-    asset = asset_name(release["tag_name"][4:])
-    return {asset, asset + ".sha256"} <= names
+    tag = release["tag_name"][4:]
+    if release["prerelease"] != (tag == "nightly"):
+        return False
+    if not re.search(r"<!-- sill-tree: [0-9a-f]{40} -->", release["body"]):
+        return False
+    marker = re.search(r"<!-- sill-version: (\d+\.\d+\.\d+) -->", release["body"])
+    if not marker or (tag != "nightly" and tag != "v" + marker[1]):
+        return False
+    binaries = {asset_name(tag), mac_name(tag)}
+    return binaries | {file + ".sha256" for file in binaries} | {feed_name(tag)} <= names
+
+
+def up_to_date(repo, tag, revision):
+    release = published(repo, tag)
+    if not complete(release, revision):
+        return False
+    expected = next(a["digest"] for a in release["assets"] if a["name"] == feed_name(tag))
+    result = subprocess.run(["gh", "api", f"repos/{repo}/contents/{feed_name(tag)}?ref=feeds",
+                             "-H", "Accept: application/vnd.github.raw+json"], capture_output=True)
+    if result.returncode and b"HTTP 404" in result.stderr:
+        return False
+    result.check_returncode()
+    return "sha256:" + hashlib.sha256(result.stdout).hexdigest() == expected
 
 
 def check(channel):
@@ -88,7 +126,7 @@ def check(channel):
     if not all(re.fullmatch("[0-9a-f]{40}", value) for value in (base, old, revision)):
         raise ValueError("Expected full commit IDs")
     build = (event != "schedule" or (tag, revision) != (current, old)
-             or not complete(published(repo, tag), revision))
+             or not up_to_date(repo, tag, revision))
     print(f"{branch} at {current} {old[:12]}, selected {tag} {revision[:12]}, build={build}")
     if "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:

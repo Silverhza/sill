@@ -51,6 +51,10 @@ func relay(ctx context.Context, ln *net.TCPListener, dial func(context.Context) 
 		return
 	}
 
+	splice(ctx, local, remote)
+}
+
+func splice(ctx context.Context, local, remote net.Conn) {
 	// Either peer closing ends the Sill session. Unblock both copy loops
 	// before returning, so Stop can join all users before closing tsnet.
 	shutdown := sync.OnceFunc(func() {

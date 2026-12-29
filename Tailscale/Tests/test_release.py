@@ -1,9 +1,11 @@
 import sys
+import json
 from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from release import asset_name, complete, select_nightly, select_stable
+import feed
+from release import asset_name, mac_name, feed_name, complete, select_nightly, select_stable
 
 
 class ReleaseTest(unittest.TestCase):
@@ -29,12 +31,35 @@ class ReleaseTest(unittest.TestCase):
         for tag in ("v0.7.0", "nightly"):
             filename = asset_name(tag)
             sha = "d" * 40
-            release = dict(tag_name="ios-" + tag, draft=False, body=f"<!-- sill-source: {sha} -->",
+            release = dict(tag_name="ios-" + tag, draft=False, prerelease=tag == "nightly",
+                           body=f"<!-- sill-source: {sha} -->\n<!-- sill-tree: {sha} -->\n<!-- sill-version: 0.7.0 -->",
                            assets=[dict(name=filename, state="uploaded", size=123)])
             self.assertFalse(complete(None, sha))
             self.assertFalse(complete(release, sha))
             release["assets"].append(dict(name=filename + ".sha256", state="uploaded", size=100))
+            for name in (mac_name(tag), mac_name(tag) + ".sha256", feed_name(tag)):
+                self.assertFalse(complete(release, sha))
+                release["assets"].append(dict(name=name, state="uploaded", size=123))
             self.assertTrue(complete(release, sha))
             self.assertFalse(complete(release, "e" * 40))
             release["draft"] = True
             self.assertFalse(complete(release, sha))
+
+    def test_channel_feeds(self):
+        identifiers = set()
+        for tag, channel in (("v0.7.0", "stable"), ("nightly", "nightly")):
+            info = dict(CFBundleVersion="123", CFBundleShortVersionString="0.7.0",
+                        MinimumOSVersion="17.0", CFBundleIdentifier="me.saffer.sill")
+            payload = feed.render("Silverhza/sill", tag, "d"*40, info, 4096, "a"*64, {})
+            source = json.loads(payload)
+            self.assertTrue(source["sourceURL"].endswith("/feeds/" + channel + ".json"))
+            identifiers.add(source["identifier"])
+            app, = source["apps"]
+            entry, = app["versions"]
+            self.assertEqual(entry["buildNumber"], entry["buildVersion"])
+            self.assertEqual(entry["buildVersion"], "123")
+            self.assertEqual(entry["downloadURL"], app["downloadURL"])
+            self.assertTrue(entry["downloadURL"].endswith("/ios-" + tag + "/" + asset_name(tag)))
+            self.assertEqual(entry["size"], 4096)
+            self.assertEqual(entry["sha256"], "a" * 64)
+        self.assertEqual(len(identifiers), 2)
