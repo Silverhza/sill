@@ -46,6 +46,12 @@ https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
 
 兩端的 Sill 各自以一個 Tailscale 節點執行。結束其中一端的 Sill 後，該端便不再提供連線。關閉 Tailscale 會保留登入狀態。清除本機的節點身分後，可前往 [Tailscale 管理主控台](https://login.tailscale.com/admin/machines)撤銷該節點的授權。
 
+### Mac 上的 DERP 中繼代理伺服器
+
+啟用 Mac 內建的 Tailscale 後，Sill 預設會透過本機的 Clash（`127.0.0.1:7897`）連線到 DERP 中繼伺服器。你可以在 **Sill 設定 → 遠端存取 → Tailscale** 關閉代理功能，或變更主機和連接埠。請選用支援明文 HTTP CONNECT 的 HTTP 或混合連接埠。主機欄位只需填入網域名稱或 IP 位址，請勿加上通訊協定前綴。此功能不支援代理伺服器驗證。按一下「套用」會讓 Mac 節點重新連線，可能導致串流中斷。
+
+只有 DERP 連線會使用這個代理伺服器。裝置間的 UDP 直接連線、系統代理伺服器設定和 iOS 端均不受影響。若無法透過代理伺服器連線，Sill 會直接連線到中繼伺服器，並在下次建立 DERP 連線時再次嘗試使用代理伺服器。狀態欄顯示最近一次 DERP 連線的情況，目前的串流可能使用其他路徑。
+
 ## 自動同步官方版本
 
 [GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml) 每 15 分鐘檢查一次上游的正式發行版和持續更新的 Nightly。兩個頻道各自依照官方發布時的確切 Git 提交，同步原始碼、執行測試、建置並發布。實際時間取決於 GitHub 排程和 Mac 建置主機的等候時間。若要手動執行，請在 `main` 分支選擇 `stable`、`nightly` 或 `both`。

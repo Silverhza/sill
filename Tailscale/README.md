@@ -26,6 +26,8 @@
 | `Mac/`、`mac-project.py` | Mac 设置、节点生命周期及 SwiftPM 链接。远程访问已开启且 Sill 绑定成功后，才允许从本节点的 Tailscale IP 到本机 `127.0.0.1` 同端口的转发。关闭或换端口会撤销旧授权。Sill 的配对和已签名地址更新会包含节点地址。 |
 | `Updates/` | 独立的 Mac 更新检查、缓存和切换界面。只认 `Silverhza/sill` 对应渠道的标签、状态和固定 ZIP 路径。GitHub API 限流时会读取同一仓库 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，按相同规则验证。用 Git 树 ID 区分同版本的新构建。官方安装器要求原作者的签名，fork 提供 GitHub 下载，由用户自行安装。 |
 
+仅在构建 Mac 版时，`MacProxy/prepare.py` 将锁定版本的 Tailscale 解压到 `.build/ts-mac/`，校验版本号和 DERP 客户端源码的 SHA-256 后，在副本上应用修改。Go 通过 `-modfile` 引用该副本。升级 Tailscale 时须复查接入点和哈希值。代理仅用于 DERP 中继，整个连接建立过程（含 HTTP CONNECT 和 TLS）限时 3 秒。失败时直接连接中继服务器。若代理连接成功后 5 秒内断线重连，也会先直连一次，之后新建连接再尝试代理。应用设置会重连节点。设备间的 UDP 直连、系统代理设置和 iOS 端均不受影响。
+
 登录状态保存在应用支持目录中，并排除系统备份。Mac 使用 `~/Library/Application Support/SillTsnet-Mac/`，iOS 使用应用私有目录。升级 Go 模块时需复查 `NetstackDialTCP` 和监听行为，并重跑测试。
 
 ## 本地复现

@@ -26,6 +26,8 @@
 | `Mac/`、`mac-project.py` | 處理 Mac 設定、節點生命週期及 SwiftPM 連結。只有在「遠端存取」已開啟且 Sill 成功繫結連接埠後，才會允許將送往此節點 Tailscale IP 的連線轉送至本機 `127.0.0.1` 的相同連接埠。關閉遠端存取或更換連接埠會撤銷原有授權。Sill 的配對資訊和經過簽署的位址更新都會包含節點位址。 |
 | `Updates/` | 提供獨立的 Mac 版更新檢查、快取與頻道切換介面。只接受 `Silverhza/sill` 對應頻道的標籤、狀態和固定 ZIP 路徑。若 GitHub API 限制請求頻率，則改讀同一儲存庫 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，並套用相同的驗證規則。透過 Git 樹 ID 區分同一版本的不同組建。官方安裝程式要求原作者的簽章，因此本分支提供 GitHub 下載連結，供使用者自行安裝。 |
 
+只有建置 Mac 版時，`MacProxy/prepare.py` 才會將鎖定版本的 Tailscale 模組解壓縮至 `.build/ts-mac/`，核對版本號與 DERP 用戶端原始碼檔案的 SHA-256 後修改副本。Go 透過 `-modfile` 使用這份副本。升級 Tailscale 時，請重新檢查整合位置與雜湊值。只有 DERP 中繼連線使用代理伺服器。建立連線的整個過程（含 HTTP CONNECT 與 TLS）限時 3 秒，失敗時改為直接連線到中繼伺服器。若代理連線建立後 5 秒內斷線重連，也會先直接連線一次，後續新連線再嘗試使用代理伺服器。套用設定會讓節點重新連線。裝置間的 UDP 直接連線、系統代理伺服器設定與 iOS 端均不受影響。
+
 登入狀態保存在應用程式支援目錄中，並排除於系統備份之外。Mac 使用 `~/Library/Application Support/SillTsnet-Mac/`，iOS 使用 App 的私有目錄。升級 Go 模組時，請重新檢查 `NetstackDialTCP` 與監聽器的行為，並重新執行測試。
 
 ## 在本機重現建置流程

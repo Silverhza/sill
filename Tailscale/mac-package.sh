@@ -27,6 +27,8 @@ for arch in arm64 x86_64; do
     xcrun nm -arch "$arch" "$exe" > "$work/symbols-$arch.txt"
     grep -q ' _SillTSGate$' "$work/symbols-$arch.txt"
     grep -q ' _SillTSListen$' "$work/symbols-$arch.txt"
+    grep -q ' _SillTSSetDERPProxy$' "$work/symbols-$arch.txt"
+    grep -q ' _SillTSDERPStatus$' "$work/symbols-$arch.txt"
 done
 xcrun strip -S -x "$exe"
 # Re-sign after stripping and adding release data, without debug entitlements.

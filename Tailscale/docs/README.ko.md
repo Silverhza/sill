@@ -46,6 +46,12 @@ ZIP 파일의 압축을 풀고 기존 버전을 종료한 다음 `Sill.app`을 �
 
 두 기기의 Sill 앱은 각각 하나의 Tailscale 노드로 동작합니다. Sill을 종료한 기기의 노드는 더 이상 연결에 사용할 수 없습니다. Tailscale을 꺼도 로그인 상태는 유지됩니다. 기기에서 로컬 인증 정보를 삭제한 뒤 [Tailscale 관리 콘솔](https://login.tailscale.com/admin/machines)에서 해당 노드를 삭제해 접근 권한을 철회할 수 있습니다.
 
+### Mac의 DERP 릴레이 프록시
+
+Mac에서 내장 Tailscale을 켜면 기본적으로 로컬 Clash(`127.0.0.1:7897`)를 통해 DERP 릴레이 서버에 연결합니다. **Sill 설정 → 원격 접근 → Tailscale**에서 프록시를 끄거나 호스트와 포트를 변경할 수 있습니다. 평문 HTTP CONNECT를 지원하는 HTTP 포트나 혼합 포트를 사용하세요. 호스트에는 URL 스킴 없이 호스트 이름이나 IP 주소만 입력하세요. 프록시 인증은 지원하지 않습니다. ‘Apply’를 누르면 Mac 노드가 다시 연결되므로 스트리밍이 중단될 수 있습니다.
+
+이 프록시는 DERP 연결에만 사용됩니다. 기기 간 UDP 직접 연결, 시스템 프록시 설정, iOS 앱에는 영향을 주지 않습니다. 프록시 연결에 실패하면 Sill은 릴레이 서버에 직접 연결하고 다음 DERP 연결에서 프록시를 다시 시도합니다. 상태 표시에는 가장 최근의 DERP 연결 정보가 나타납니다. 현재 스트리밍은 다른 경로를 사용할 수 있습니다.
+
 ## 공식 릴리스 동기화
 
 [GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml)가 15분마다 원본 프로젝트의 정식 릴리스와 수시로 갱신되는 Nightly를 확인합니다. 각 채널은 해당 릴리스에 사용된 정확한 커밋을 기준으로 독립적으로 동기화하고 테스트, 빌드, 배포를 진행합니다. GitHub의 작업 일정과 Mac 빌드 대기열에 따라 실제 실행 시각은 달라질 수 있습니다. 수동으로 실행하려면 `main` 브랜치에서 `stable`, `nightly`, `both` 중 하나를 선택하세요.

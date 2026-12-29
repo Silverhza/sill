@@ -78,12 +78,14 @@ def prepare(root):
     for marker in ("        remotePort = config.remotePort", "        listenerState = state"):
         text = replace(text, marker, marker + "\n        tailnetPortChanged()")
     changes[remote] = replace(text, "        return AddressList.build(input)", ADDRESSES)
-    target = app / "MacTailscale.swift"
-    if target.exists():
-        raise SystemExit(f"Refusing to replace {target}")
+    targets = [app / "MacTailscale.swift", app / "MacDERPProxy.swift"]
+    for target in targets:
+        if target.exists():
+            raise SystemExit(f"Refusing to replace {target}")
     for file, text in changes.items():
         file.write_text(text)
-    shutil.copy2(here / target.name, target)
+    for target in targets:
+        shutil.copy2(here / target.name, target)
 
 
 if __name__ == "__main__":

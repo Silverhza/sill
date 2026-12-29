@@ -89,6 +89,7 @@ def publish(commit, directory):
 
 - **iPhone / iPad**　未签名 IPA。可在 LiveContainer 的来源管理中添加 [{channel} 订阅源]({feed_url(repo, tag)})，也可自行签名安装。
 - **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。仅临时签名，未经 Apple 公证。解压后手动安装，在设置 → 通用中切换更新渠道。
+- **Mac 中继**　优先使用设备间 UDP 直连。内置 Tailscale 的 DERP 中继默认通过 Clash（`127.0.0.1:7897`），支持在设置 → 远程访问 → Tailscale 修改 HTTP 代理地址和端口。代理不可用时自动尝试直接连接 DERP。
 - **连接**　在 Mac 设置 → 远程访问中开启远程访问和 Tailscale，在 iOS 连接页开启 Tailscale。分别登录后按 Sill 流程配对。
 
 [安装与使用](https://github.com/{repo}#readme) · [本次源码](https://github.com/{repo}/tree/{commit})
