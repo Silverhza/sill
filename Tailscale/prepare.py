@@ -106,6 +106,7 @@ if __name__ == "__main__":
                         ignore=shutil.ignore_patterns("xcuserdata", "DerivedData", ".build"))
     shutil.copy2(overlay / "SillTailscale.swift", app)
     integrate()
-    subprocess.run([sys.executable, overlay / "iOS/prepare.py", app], check=True)
+    for script in ("prepare.py", "wifi_return.py", "route_display.py"):
+        subprocess.run([sys.executable, overlay / "iOS" / script, app], check=True)
     configure()
     print(f"Prepared {app}")

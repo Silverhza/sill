@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 import feed
-from release import (asset_name, mac_name, channel_for, feed_name, feed_url, UPSTREAM,
+from release import (asset_name, mac_name, channel_for, feed_name, feed_url, BRANCHES, UPSTREAM,
                      api, complete, published, version)
 
 
@@ -22,6 +22,14 @@ def git(*args):
 
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def require_current(repo, channel, commit):
+    # A scheduled build may finish after an iOS-only hotfix has already shipped.
+    branch = BRANCHES[channel]
+    current = api(f"repos/{repo}/git/ref/heads/{branch}", "--jq", ".object.sha")
+    if current != commit:
+        raise RuntimeError(f"Stale {channel} build. {branch} moved to {current}, refusing to publish {commit}")
 
 
 def stage(source, dest):
@@ -148,6 +156,7 @@ def publish(commit, directory, *, reuse_mac=False):
         notes = f"""基于 [Sill {tag}](https://github.com/{UPSTREAM}/commit/{sha})，iOS 构建号 {build}，Mac 构建号 {mac_build}。iOS 和 macOS 都内置可选的用户态 Tailscale，可加入同一网络，无需系统 VPN 或独立的 Tailscale 应用。
 
 - **iPhone / iPad**　未签名 IPA。可在 LiveContainer 的来源管理中添加 [{channel} 订阅源]({feed_url(repo, tag)})，也可自行签名安装。
+- **串流路径**　手机的窗口选择栏会显示实际使用的 Wi-Fi 或 Tailscale。已配对的 Mac 在局域网断开后可通过 Tailscale 重连。回到 Wi-Fi 后，手机会先验证局域网连接，成功再切回。
 - **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。仅临时签名，未经 Apple 公证。解压后手动安装，在设置 → 通用中切换更新渠道。
 - **Mac 中继**　优先使用设备间 UDP 直连。内置 Tailscale 的 DERP 中继默认通过 Clash（`127.0.0.1:7897`），支持在设置 → 远程访问 → Tailscale 修改 HTTP 代理地址和端口。代理不可用时自动尝试直接连接 DERP。
 - **连接**　在 Mac 设置 → 远程访问中开启远程访问和 Tailscale，在 iOS 连接页开启 Tailscale。分别登录后按 Sill 流程配对。启用内置 Tailscale 后，iOS 常规连接优先尝试局域网，局域网连接失败时会自动尝试可用的 Tailscale 地址。
@@ -167,6 +176,7 @@ def publish(commit, directory, *, reuse_mac=False):
         flags = ["--repo", repo, "--title", title, "--notes", notes]
         flags += ["--prerelease", "--latest=false"] if nightly else ["--latest"]
         hashes = {file.name: "sha256:" + sha256(file) for file in root.iterdir()}
+        require_current(repo, channel, commit)
         if previous:
             existing = {a["name"]: a.get("digest") for a in previous["assets"] if a["state"] == "uploaded"}
             changed = [root / name for name, digest in hashes.items() if existing.get(name) != digest]

@@ -41,16 +41,25 @@ enum LANFirst {
         return local + tailnet + other
     }
 
-    enum Action { case normal, waitForDial, dialTailnet }
+    enum Action: Equatable { case normal, waitForDial, recheck(Double), dialTailnet }
 
     /// A Bonjour record can outlive its Wi-Fi connection. Give a usable row
     /// its normal attempt, then allow a pinned remote dial past a stale row.
+    /// A transient failure keeps the same retry clock across listing changes.
     static func recovery(lostLAN: Bool, eligible: Bool, inFlight: Bool, listed: Bool,
-                         cellularOnly: Bool, failedLocal: Bool, remoteFailures: Int) -> Action {
+                         cellularOnly: Bool, failedLocal: Bool, now: Double, nextRemote: Double,
+                         cutoff: Double, nextLocal: Double?) -> Action {
         guard lostLAN, eligible else { return .normal }
         if inFlight { return .waitForDial }
-        guard remoteFailures == 0 else { return .normal }
+        guard now < cutoff else { return .normal }
         if listed && !cellularOnly && !failedLocal { return .normal }
-        return .dialTailnet
+        if now >= nextRemote { return .dialTailnet }
+        // During backoff a usable LAN can reconnect at its own due time.
+        // Cellular-only paths have no use for the cached Bonjour row.
+        let wake = min(nextRemote, cutoff)
+        if listed && !cellularOnly, let nextLocal {
+            return nextLocal <= now ? .normal : .recheck(min(wake, nextLocal))
+        }
+        return .recheck(wake)
     }
 }

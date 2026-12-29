@@ -48,9 +48,14 @@ Go to **Sill Settings → General → Update channel** to switch between Stable 
 
 ### Switching between Wi-Fi and Tailscale
 
-With built-in Tailscale enabled on iOS, a normal connection to a saved Mac prioritizes Bonjour discovery and LAN addresses on the same subnet as your Wi-Fi, even if your last session used Tailscale. If the Mac is unreachable over the LAN, Sill tries its available Tailscale addresses. When built-in Tailscale is enabled and the Mac has a saved Tailscale address, **Connect Remotely** tries that address first.
+With built-in Tailscale enabled on iOS, tap a saved Mac to try the LAN first, even if your last session used Tailscale. Sill looks for the Mac via Bonjour or tries a LAN address on your current Wi-Fi subnet. If the Mac is unreachable on the LAN, Sill tries its available Tailscale addresses.
 
-If you leave the LAN during a stream, Sill automatically tries to reconnect over Tailscale when available. Video and audio may pause briefly. **Node online** means Tailscale is available. The stream may still use a different route. Check the connection details in the Sill session settings to see which route the stream is using.
+- **Before you connect**, labels such as **Wi-Fi first** and **Tailscale first** in the Mac list show which route Sill will try first. **Node online** means Tailscale is available.
+- **While streaming**, the gear button in the window picker shows the current route, such as Wi-Fi or Tailscale. You can also check the connection details in the session settings.
+- **When you leave Wi-Fi**, Sill automatically tries to reconnect over Tailscale if the LAN connection drops and Tailscale is available. Video and audio may pause briefly.
+- **When you rejoin Wi-Fi**, Sill tries a trusted Bonjour listing or an IPv4 address on the same subnet from the Mac’s signed address list. The stream switches back to Wi-Fi once Sill verifies the same Mac. If verification fails, the stream stays on Tailscale. A file transfer may delay the switch until it finishes.
+
+**Connect Remotely** tries the Mac’s saved Tailscale address first. To let you test remote access, Sill keeps that connection while you stay on the current Wi-Fi network. Once you leave and rejoin Wi-Fi, Sill can switch back to the LAN automatically.
 
 Each app runs its own Tailscale node. Quitting Sill stops that node. Turning off Tailscale keeps your sign-in. To revoke a node, clear its local identity and remove it from the [Tailscale admin console](https://login.tailscale.com/admin/machines).
 

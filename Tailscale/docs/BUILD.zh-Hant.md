@@ -13,7 +13,7 @@
 - `merge.sh` 在暫時簽出的工作目錄中保留整合目錄、儲存庫首頁 `.github/README.md` 和目標分支的工作流程檔案。其餘納入版本控制的檔案都會逐一與上游比對。若有人直接修改上游檔案、標籤指向的提交變動，或整合所需的介面有變更，檢查程序就會中止建置。
 - 隔離的唯讀編譯工作通過後，發布工作才會重建並核對相同的 Git 樹，新增一筆以上游提交為父提交之一的同步記錄，再以一般方式推送到對應分支。發布工作不會執行編譯產生的二進位檔。使用 GitHub Actions 預設的權杖即可，無須提供 Tailscale 金鑰或 Apple 憑證。
 - `publish.py` 檢查兩端的套件識別碼、版本、組建編號、頻道、提交與校驗值，發布後再驗證 GitHub 上的檔案雜湊值。每個正式版各自保留 `ios-vX.Y.Z` 標籤，Nightly 則只更新 `ios-nightly` 預覽版。兩種安裝套件和 SHA-256 校驗檔也會以 Actions 成品的形式保留 90 天。
-- iOS 組建編號等於上游指定版本的歷史提交總數，加上 `Tailscale/ios-build-offset` 中的偏移量，初始值為 1。若要以同一個上游提交發布 iOS 修正，可遞增偏移量。在本機手動發布時，只有 Mac 版的所有建置輸入都未變更，才可沿用上一次發布的 Mac 安裝套件。
+- iOS 組建編號等於上游指定版本的歷史提交總數，加上 `Tailscale/ios-build-offset` 中的偏移量，目前為 2。若要以同一個上游提交發布 iOS 修正，可遞增偏移量。在本機手動發布時，只有 Mac 版的所有建置輸入都未變更，才可沿用上一次發布的 Mac 安裝套件。
 - `feed.py` 從實際的 IPA 讀取版本和隱私權使用說明，寫入 LiveContainer 使用的 `buildNumber` 與 AltStore 使用的 `buildVersion`。每個發行版本都附有 JSON 檔。安裝套件通過驗證後，流程會在獨立的 [feeds 分支](https://github.com/Silverhza/sill/tree/feeds)同步更新該頻道的訂閱檔與 Mac 版發布資訊。Stable 與 Nightly 的 IPA 訂閱來源彼此獨立。部分用戶端需要手動重新整理來源並安裝更新。
 
 ## 程式碼隔離
@@ -28,7 +28,9 @@
 | `Mac/`、`mac-project.py` | 處理 Mac 設定、節點生命週期及 SwiftPM 連結。只有在「遠端存取」已開啟且 Sill 成功繫結連接埠後，才會允許將送往此節點 Tailscale IP 的連線轉送至本機 `127.0.0.1` 的相同連接埠。關閉遠端存取或更換連接埠會撤銷原有授權。Sill 的配對資訊和經過簽署的位址更新都會包含節點位址。 |
 | `Updates/` | 提供獨立的 Mac 版更新檢查、快取與頻道切換介面。只接受 `Silverhza/sill` 對應頻道的標籤、狀態和固定 ZIP 路徑。若 GitHub API 限制請求頻率，則改讀同一儲存庫 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，並套用相同的驗證規則。透過 Git 樹 ID 區分同一版本的不同組建。官方安裝程式要求原作者的簽章，因此本分支提供 GitHub 下載連結，供使用者自行安裝。 |
 
-請在 iOS 上允許 Sill 存取區域網路。啟用內建 Tailscale 後，以一般方式連線到已儲存的 Mac 時，即使上次使用了 Tailscale，Sill 仍會優先使用 Bonjour 找到的 Mac，或與目前 Wi-Fi 位於同一子網路的區域網路位址。若無法透過區域網路連線，Sill 會嘗試使用 Tailscale。若串流途中區域網路中斷且 Tailscale 可用，Sill 會自動嘗試重新連線，串流可能短暫中斷。若已啟用內建 Tailscale 且已儲存這台 Mac 的 Tailscale 位址，選擇「遠端連線」（Connect Remotely）會優先嘗試該位址。畫面顯示「节点在线」時，代表 Tailscale 可用，串流仍可能使用其他路徑。
+請在 iOS 上允許 Sill 存取區域網路。啟用內建 Tailscale 後，以一般方式連線到已儲存的 Mac 時，Sill 會優先使用 Bonjour 或與目前 Wi-Fi 位於同一子網路的區域網路位址，再嘗試上次連線成功的 Tailscale 位址。Mac 清單中的「优先 Wi-Fi」和「优先 Tailscale」表示嘗試連線的順序。「节点在线」表示節點可用。串流開始後，視窗選擇列的齒輪按鈕和工作階段設定中的連線資訊會顯示實際路徑。
+
+若無法透過區域網路連線，Sill 會嘗試使用 Tailscale。串流期間若 Wi-Fi 連線中斷，Sill 會自動嘗試透過可用的 Tailscale 位址重新連線。畫面和聲音可能短暫中斷。重新連上 Wi-Fi 後，Sill 會維持目前的串流，透過可信任的 Bonjour 記錄嘗試建立新連線，也可以從 Mac 簽署的位址清單中選用同一子網路內的 IPv4 位址。確認是同一台 Mac 後，才會自動切回區域網路。檔案傳輸可能會延後切換。選擇「遠端連線」（Connect Remotely）會優先嘗試已儲存的 Tailscale 位址，並在目前的 Wi-Fi 上維持遠端連線。離開後再連上 Wi-Fi，才會恢復自動切換。
 
 只有建置 Mac 版時，`MacProxy/prepare.py` 才會將鎖定版本的 Tailscale 模組解壓縮至 `.build/ts-mac/`，核對版本號與 DERP 用戶端原始碼檔案的 SHA-256 後修改副本。Go 透過 `-modfile` 使用這份副本。升級 Tailscale 時，請重新檢查整合位置與雜湊值。只有 DERP 中繼連線使用代理伺服器。建立連線的整個過程（含 HTTP CONNECT 與 TLS）限時 3 秒，失敗時改為直接連線到中繼伺服器。若代理連線建立後 5 秒內斷線重連，也會先直接連線一次，後續新連線再嘗試使用代理伺服器。套用設定會讓節點重新連線。裝置間的 UDP 直接連線、系統代理伺服器設定與 iOS 端均不受影響。
 
