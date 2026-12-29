@@ -10,27 +10,27 @@
       "name": "Sill · Tailscale Stable",
       "bundleIdentifier": "me.saffer.sill",
       "developerName": "Silverhza · Sill fork",
-      "subtitle": "Sill 0.7.0 (2303) · Stable · d17af0b8 · 未签名 IPA",
+      "subtitle": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
       "localizedDescription": "从 iPhone 或 iPad 连接 Mac。可在 Sill 内登录 Tailscale，无需占用系统 VPN。",
       "iconURL": "https://raw.githubusercontent.com/Silverhza/sill/d17af0b82240f018cabec4a3536a43c0bec71d8b/iOSClient/Assets.xcassets/AppIconPreview.imageset/AppIconPreview.png",
       "versions": [
         {
           "version": "0.7.0",
-          "buildNumber": "2303",
-          "buildVersion": "2303",
-          "date": "2026-12-29T10:07:26Z",
-          "size": 63998461,
-          "localizedDescription": "Sill 0.7.0 (2303) · Stable · d17af0b8 · 未签名 IPA",
+          "buildNumber": "2302",
+          "buildVersion": "2302",
+          "date": "2026-12-29T10:13:20Z",
+          "size": 64002112,
+          "localizedDescription": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
           "minOSVersion": "17.0",
           "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-v0.7.0/Sill-Tailscale-unsigned.ipa",
-          "sha256": "c73638ddcf71cba5d6747ecdad02dddb95b83b44ec199c469c51c12d25aeddfe"
+          "sha256": "d6f01ae07b2b925db9f40726daf7b82367646641388cb98c61c8d664ce400047"
         }
       ],
       "version": "0.7.0",
-      "versionDate": "2026-12-29T10:07:26Z",
-      "versionDescription": "Sill 0.7.0 (2303) · Stable · d17af0b8 · 未签名 IPA",
+      "versionDate": "2026-12-29T10:13:20Z",
+      "versionDescription": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
       "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-v0.7.0/Sill-Tailscale-unsigned.ipa",
-      "size": 63998461,
+      "size": 64002112,
       "appPermissions": {
         "entitlements": [],
         "privacy": {
