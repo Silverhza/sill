@@ -63,3 +63,21 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(entry["size"], 4096)
             self.assertEqual(entry["sha256"], "a" * 64)
         self.assertEqual(len(identifiers), 2)
+
+    def test_mac_mirror_tracks_only_the_matching_mac_asset(self):
+        import release
+        from unittest.mock import patch
+        for tag in ["nightly", "v0.7.0"]:
+            sha = "d"*40
+            names = [asset_name(tag), mac_name(tag)]
+            assets = [dict(name=n, state="uploaded", size=100, browser_download_url="https://github.com/" + n,
+                           digest="sha256:" + release.hashlib.sha256(b"{}").hexdigest())
+                      for n in names + [n + ".sha256" for n in names] + [feed_name(tag)]]
+            body = f"<!-- sill-tree: {sha} -->\n<!-- sill-source: {sha} -->\n<!-- sill-version: 0.7.0 -->"
+            listing = dict(tag_name="ios-" + tag, draft=False, prerelease=tag=="nightly", body=body, assets=assets)
+            raw = release.mac_catalog(listing, tag)
+            self.assertEqual(json.loads(raw)["assets"], [assets[1]])
+            with patch.object(release, "published", return_value=listing):
+                for mirror in [None, b"old", raw]:
+                    with patch.object(release, "read_catalog", side_effect=[b"{}",mirror]):
+                        self.assertEqual(release.up_to_date("Silverhza/sill", tag, sha), mirror == raw)

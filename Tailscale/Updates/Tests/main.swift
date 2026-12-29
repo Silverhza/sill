@@ -59,4 +59,25 @@ for invalid in [
 ] {
     precondition(ForkRelease(invalid, channel: .stable) == nil)
 }
+for channel in ForkChannel.allCases {
+    let valid = answer(listing(channel))
+    for code in [200, 403, 404, 429, 503] {
+        var requests: [URL] = []
+        let primary = code == 200 ? valid : answer(Data(), status: code)
+        let result = await channel.check { url in
+            requests.append(url)
+            return requests.count == 1 ? primary : valid
+        }
+        let fallback = [403, 429, 503].contains(code)
+        let mirror = URL(string: "https://raw.githubusercontent.com/Silverhza/sill/feeds/mac-\(channel.rawValue).json")!
+        precondition(requests == (fallback ? [channel.feed, mirror] : [channel.feed]))
+        precondition(result == (fallback ? valid : primary))
+    }
+    let limited = answer(Data(), status: 403)
+    for invalid in [answer(Data(), status: 404), .tooLarge, .redirected(host: "other.example"),
+                    answer(listing(channel, draft: true)), answer(listing(channel, url: "https://other.example"))] {
+        let result = await channel.check { $0 == channel.feed ? limited : invalid }
+        precondition(result == limited)
+    }
+}
 print("Fork update checks passed")

@@ -50,7 +50,9 @@ def prepare(root):
     text = replace(text, "configuration.testPattern && !configuration.testFeed", "configuration.testPattern")
     text = region(text, "var request = URLRequest(url: configuration.feed)",
                   'request.setValue(etag, forHTTPHeaderField: "If-None-Match")\n        }',
-                  "let request = URLRequest(url: catalog.channel.feed)")
+                  "let channel = catalog.channel")
+    text = replace(text, "let answer = await Self.fetch(request, session: session)",
+                   "let answer = await channel.check { await Self.fetch(URLRequest(url: $0), session: session) }")
     text = region(text, "let (outcome, next) = UpdatePolicy.interpret(", "save(next)\n        }",
                   "let outcome = catalog.receive(answer, running: running, now: now)")
     # Only switch between requests. A slow answer cannot populate the wrong channel.

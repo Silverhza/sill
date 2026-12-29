@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import json
 import subprocess
 
-from release import asset_name, channel_for, feed_name, feed_url
+from release import asset_name, channel_for, feed_name, feed_url, mac_catalog, mac_catalog_name
 
 
 def render(repo, tag, sha, info, size, digest, privacy):
@@ -30,13 +30,13 @@ def render(repo, tag, sha, info, size, digest, privacy):
     return (json.dumps(feed, ensure_ascii=False, indent=2) + "\n").encode()
 
 
-def mirror(tag, data):
+def mirror(tag, data, release):
     # Orphan history, no commits on the source branches. If the other channel
-    # publishes concurrently, replay our one-file change on its new head.
-    name = feed_name(tag)
+    # publishes concurrently, replay our two-file change on its new head.
+    payloads = {feed_name(tag): data, mac_catalog_name(tag): mac_catalog(release, tag)}
     def git(*args, stdin=None):
         return subprocess.check_output(["git", *args], input=stdin).decode().strip()
-    obj = git("hash-object", "-w", "--stdin", stdin=data)
+    objects = {name: git("hash-object", "-w", "--stdin", stdin=blob) for name, blob in payloads.items()}
     for attempt in range(4):
         parent = git("ls-remote", "origin", "refs/heads/feeds").split()
         entries = []
@@ -45,15 +45,13 @@ def mirror(tag, data):
             git("fetch", "--quiet", "--no-tags", "origin", "refs/heads/feeds")
             head = git("rev-parse", "FETCH_HEAD")
             parents = ["-p", head]
-            for line in git("ls-tree", head).splitlines():
-                if line.split("\t")[1] == name:
-                    if line.split()[2] == obj:
-                        return
-                else:
-                    entries.append(line)
-        entries.append(f"100644 blob {obj}\t{name}")
+            entries = [line for line in git("ls-tree", head).splitlines()
+                       if line.split("\t")[1] not in objects]
+        entries.extend(f"100644 blob {oid}\t{name}" for name, oid in objects.items())
         tree = git("mktree", stdin=("\n".join(entries) + "\n").encode())
-        commit = git("commit-tree", tree, *parents, "-m", f"Publish {name} for {tag}")
+        if parent and git("rev-parse", head + "^{tree}") == tree:
+            return
+        commit = git("commit-tree", tree, *parents, "-m", f"Publish IPA and Mac catalogs for {tag}")
         if subprocess.run(["git", "push", "origin", f"{commit}:refs/heads/feeds"]).returncode == 0:
             return
     raise RuntimeError("Could not update the subscription branch")

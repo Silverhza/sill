@@ -15,6 +15,21 @@ enum ForkChannel: String, CaseIterable {
         return URL(string: "https://api.github.com/repos/Silverhza/sill/releases/\(route)")!
     }
     var asset: String { self == .stable ? "Sill-Tailscale-macOS.zip" : "Sill-Tailscale-macOS-nightly.zip" }
+
+    // Anonymous GitHub API quotas are shared by everyone behind a public IP.
+    // Only use a valid mirror response, preserving the API's original error
+    // and reset time when the mirror is missing, stale for this tag or invalid.
+    @MainActor
+    func check(_ fetch: (URL) async -> UpdatePolicy.Answer) async -> UpdatePolicy.Answer {
+        let first = await fetch(feed)
+        guard case .http(let status, _, _, _) = first,
+              status == 403 || status == 429 || (500...599).contains(status) else { return first }
+        let mirror = URL(string: "https://raw.githubusercontent.com/Silverhza/sill/feeds/mac-\(rawValue).json")!
+        let fallback = await fetch(mirror)
+        guard case .http(200, let data, _, _) = fallback,
+              ForkRelease(data, channel: self) != nil else { return first }
+        return fallback
+    }
 }
 
 struct ForkRelease {

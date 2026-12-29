@@ -89,17 +89,35 @@ def complete(release, revision):
     return binaries | {file + ".sha256" for file in binaries} | {feed_name(tag)} <= names
 
 
+def mac_catalog_name(tag):
+    return "mac-" + feed_name(tag)
+
+
+def mac_catalog(release, tag):
+    # Copy only public release fields consumed by the Mac update checker.
+    listing = {key: release[key] for key in ("tag_name", "draft", "prerelease", "body")}
+    archive = next(a for a in release["assets"] if a["name"] == mac_name(tag))
+    listing["assets"] = [{key: archive[key] for key in ("name", "state", "size", "browser_download_url", "digest")}]
+    return (json.dumps(listing, ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def read_catalog(repo, name):
+    result = subprocess.run(["gh", "api", f"repos/{repo}/contents/{name}?ref=feeds",
+                             "-H", "Accept: application/vnd.github.raw+json"], capture_output=True)
+    if result.returncode and b"HTTP 404" in result.stderr:
+        return None
+    result.check_returncode()
+    return result.stdout
+
+
 def up_to_date(repo, tag, revision):
     release = published(repo, tag)
     if not complete(release, revision):
         return False
     expected = next(a["digest"] for a in release["assets"] if a["name"] == feed_name(tag))
-    result = subprocess.run(["gh", "api", f"repos/{repo}/contents/{feed_name(tag)}?ref=feeds",
-                             "-H", "Accept: application/vnd.github.raw+json"], capture_output=True)
-    if result.returncode and b"HTTP 404" in result.stderr:
-        return False
-    result.check_returncode()
-    return "sha256:" + hashlib.sha256(result.stdout).hexdigest() == expected
+    subscription = read_catalog(repo, feed_name(tag))
+    return (subscription is not None and "sha256:" + hashlib.sha256(subscription).hexdigest() == expected
+            and read_catalog(repo, mac_catalog_name(tag)) == mac_catalog(release, tag))
 
 
 def check(channel):

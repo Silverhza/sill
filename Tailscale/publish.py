@@ -124,7 +124,7 @@ def publish(commit, directory):
         if uploaded[name].get("digest") != digest:
             raise RuntimeError(f"GitHub digest mismatch for {name}")
         print(uploaded[name]["browser_download_url"])
-    feed.mirror(tag, subscription)
+    feed.mirror(tag, subscription, result)
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
             print(f"[{title}]({result['html_url']}) · [IPA feed]({feed_url(repo, tag)})", file=summary)
