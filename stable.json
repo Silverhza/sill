@@ -1,0 +1,45 @@
+{
+  "name": "Sill · Tailscale Stable",
+  "identifier": "com.github.silverhza.sill.stable",
+  "sourceURL": "https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json",
+  "iconURL": "https://raw.githubusercontent.com/Silverhza/sill/d17af0b82240f018cabec4a3536a43c0bec71d8b/iOSClient/Assets.xcassets/AppIconPreview.imageset/AppIconPreview.png",
+  "subtitle": "Sill · Tailscale Stable",
+  "description": "从 iPhone 或 iPad 连接 Mac。可在 Sill 内登录 Tailscale，无需占用系统 VPN。",
+  "apps": [
+    {
+      "name": "Sill · Tailscale Stable",
+      "bundleIdentifier": "me.saffer.sill",
+      "developerName": "Silverhza · Sill fork",
+      "subtitle": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
+      "localizedDescription": "从 iPhone 或 iPad 连接 Mac。可在 Sill 内登录 Tailscale，无需占用系统 VPN。",
+      "iconURL": "https://raw.githubusercontent.com/Silverhza/sill/d17af0b82240f018cabec4a3536a43c0bec71d8b/iOSClient/Assets.xcassets/AppIconPreview.imageset/AppIconPreview.png",
+      "versions": [
+        {
+          "version": "0.7.0",
+          "buildNumber": "2302",
+          "buildVersion": "2302",
+          "date": "2026-12-29T08:18:12Z",
+          "size": 63992627,
+          "localizedDescription": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-v0.7.0/Sill-Tailscale-unsigned.ipa",
+          "sha256": "53af03848b681b31538303fd596d1bc6079da7781ba69e7480b4a7a07de531d0"
+        }
+      ],
+      "version": "0.7.0",
+      "versionDate": "2026-12-29T08:18:12Z",
+      "versionDescription": "Sill 0.7.0 (2302) · Stable · d17af0b8 · 未签名 IPA",
+      "downloadURL": "https://github.com/Silverhza/sill/releases/download/ios-v0.7.0/Sill-Tailscale-unsigned.ipa",
+      "size": 63992627,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "Sill scans the code on your Mac to pair with it.",
+          "NSLocalNetworkUsageDescription": "Finds your Mac on the local network.",
+          "NSPhotoLibraryAddUsageDescription": "Sill saves photos and videos from your Mac to your library."
+        }
+      }
+    }
+  ],
+  "news": []
+}
