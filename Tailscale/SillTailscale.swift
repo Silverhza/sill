@@ -43,7 +43,7 @@ final class SillTailscale: ObservableObject {
 
         var title: String {
             switch state {
-            case "Running": return words("Connected", "已连接")
+            case "Running": return words("Node online", "节点在线")
             case "NeedsLogin": return login == nil ? words("Preparing sign-in…", "正在准备登录…") : words("Sign-in required", "请登录")
             case "NeedsMachineAuth": return words("Waiting for device approval", "等待管理员批准设备")
             case "Starting": return words("Connecting…", "正在连接…")
@@ -182,8 +182,8 @@ private struct TailscaleSettings: View {
                         Button(words("Try again", "重新连接")) { node.configure(true) }
                     }
                 } footer: {
-                    Text(words("Only Sill’s connections to Tailscale addresses use this node. Your system VPN stays available. Return here after browser sign-in.",
-                               "仅 Sill 访问 Tailscale 地址时使用此节点，不占用系统 VPN。浏览器登录完成后，请返回此处。"))
+                    Text(words("An online node is ready for remote connections. Sill tries the local network first and can reconnect through Tailscale if the local connection drops. Your system VPN stays available.",
+                               "“节点在线”表示 Tailscale 可用。Sill 优先尝试局域网直连，连接中断后可通过 Tailscale 自动重连，不占用系统 VPN。"))
                 }
 
                 Section(words("Connect to your Mac", "连接你的 Mac")) {

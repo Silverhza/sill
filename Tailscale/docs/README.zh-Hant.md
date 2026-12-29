@@ -29,6 +29,8 @@ https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json
 https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
 ```
 
+Stable 和 Nightly 各有獨立的 IPA 訂閱來源。在 Mac 上切換更新頻道不會變更 iOS 的訂閱。若沒看到新版本，請手動重新整理所選的來源，並核對組建編號。
+
 切換頻道時，請先停用舊來源，再加入新來源。兩個頻道使用相同的 App 識別碼，安裝時可能會互相覆蓋。訂閱來源提供的 IPA 尚未簽署，若要直接安裝到系統上，請先自行簽署。小工具等延伸功能也需要個別簽署。App 群組（App Group）能否運作，取決於憑證和安裝方式。在容器內執行時，延伸功能、背景執行及部分系統權限可能會受限。
 
 ### 在 Mac 上安裝與更新
@@ -42,7 +44,13 @@ https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
 1. 在 Mac 上前往 **Sill 設定 → 遠端存取**，啟用「遠端存取」和「在 Sill 內使用 Tailscale」。按一下「登入 Tailscale」，在瀏覽器完成授權，等到畫面顯示這台 Mac 的位址和監聽連接埠。無須開啟「允許來自網際網路的連線」，也無須在路由器設定連接埠轉送。
 2. 在 iPhone 或 iPad 的連線畫面點一下 **Tailscale**，開啟開關並登入同一個 Tailscale 網路。如果網路需要管理員核准，請管理員核准 `sill-mac` 和 `sill-ios`，並允許 iOS 節點連線到 Mac 的遠端存取連接埠，預設為 TCP 7455。
 3. 依照 Sill 的一般配對流程掃描配對碼。也可以手動輸入 Mac 上顯示的 Tailscale IP 位址或完整的 `*.ts.net` 網域名稱，再輸入實際的連接埠號碼和配對碼。若先前配對的裝置只儲存了區域網路位址，請先在同一個區域網路內重新連線，取得新位址。
-4. 離開區域網路後，在 Sill 選取已配對的 Mac 即可連線。在區域網路內也可以長按該裝置，選擇「遠端連線」來測試。Sill 仍可根據可用位址選擇其他連線路徑。
+4. 在 iPhone 或 iPad 上允許 Sill 存取「區域網路」，再點選已配對的 Mac。要在同一個區域網路內測試遠端連線，可長按這台 Mac，選擇「遠端連線」（Connect Remotely）。
+
+### 在 Wi-Fi 和 Tailscale 之間切換
+
+在 iOS 上啟用內建 Tailscale 後，以一般方式連線到已儲存的 Mac 時，即使上次使用的是 Tailscale，Sill 仍會優先透過 Bonjour 尋找 Mac，或嘗試與目前 Wi-Fi 位於同一子網路的區域網路位址。無法透過區域網路連線時，Sill 會嘗試可用的 Tailscale 位址。若已啟用內建 Tailscale 且已儲存這台 Mac 的 Tailscale 位址，選擇「遠端連線」會優先嘗試該位址。
+
+串流期間離開區域網路時，若 Tailscale 可用，Sill 會自動嘗試透過它重新連線。切換時畫面和聲音可能短暫中斷。畫面顯示「节点在线」時，代表 Tailscale 可用，串流仍可能使用其他路徑。要確認串流目前使用的路徑，請查看 Sill 工作階段設定中的連線資訊。
 
 兩端的 Sill 各自以一個 Tailscale 節點執行。結束其中一端的 Sill 後，該端便不再提供連線。關閉 Tailscale 會保留登入狀態。清除本機的節點身分後，可前往 [Tailscale 管理主控台](https://login.tailscale.com/admin/machines)撤銷該節點的授權。
 

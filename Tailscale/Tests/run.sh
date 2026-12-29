@@ -11,5 +11,5 @@ for name in RemoteDialPolicy SavedMacs; do
 done
 xcrun swiftc -whole-module-optimization -Onone \
     Sources/StreamProtocol/*.swift "$out/RemoteDialPolicy.swift" "$out/SavedMacs.swift" \
-    Tailscale/SillTailscale.swift Tailscale/Tests/main.swift -o "$out/routes"
+    Tailscale/SillTailscale.swift Tailscale/iOS/LANFirst.swift Tailscale/Tests/main.swift -o "$out/routes"
 "$out/routes"

@@ -29,6 +29,8 @@ https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json
 https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
 ```
 
+Stable and Nightly have separate IPA sources. Changing the update channel on your Mac leaves your iOS subscription unchanged. If an update is missing, refresh the selected source manually and check the build number.
+
 To switch channels, disable the old source before adding the new one. Both apps use the same bundle identifier, so installing one can replace the other. Sign the IPA yourself for a direct device installation. Extensions such as widgets need their own signatures. App Groups depend on your certificate and installation method. Running in a container can limit extensions, background activity and access to system permissions.
 
 ### Installing and updating on Mac
@@ -42,7 +44,13 @@ Go to **Sill Settings → General → Update channel** to switch between Stable 
 1. On Mac, enable Remote Access in **Sill Settings → Remote Access**. Turn on **Use Tailscale in Sill** and sign in through your browser. Wait for your address and listening port to appear. You can leave Internet Access off and skip router port forwarding.
 2. On iPhone or iPad, tap **Tailscale** on the connection screen, turn it on and sign in to the same tailnet. If your network requires approval, ask the administrator to approve `sill-mac` and `sill-ios` and allow the iOS node to reach the Mac’s remote port, TCP 7455 by default.
 3. Scan the pairing code in Sill. For manual pairing, enter the Mac’s Tailscale IP address or full `*.ts.net` name, its port and the pairing code. If an existing pairing has only a LAN address, reconnect on your LAN once to pick up the new addresses.
-4. Select the paired Mac when away from home. To test from the same LAN, press and hold the Mac and choose **Connect Remotely**. Sill can still use other available routes.
+4. Allow Sill to access the Local Network on your iPhone or iPad, then tap the paired Mac. To test remote access on the same LAN, press and hold the Mac and choose **Connect Remotely**.
+
+### Switching between Wi-Fi and Tailscale
+
+With built-in Tailscale enabled on iOS, a normal connection to a saved Mac prioritizes Bonjour discovery and LAN addresses on the same subnet as your Wi-Fi, even if your last session used Tailscale. If the Mac is unreachable over the LAN, Sill tries its available Tailscale addresses. When built-in Tailscale is enabled and the Mac has a saved Tailscale address, **Connect Remotely** tries that address first.
+
+If you leave the LAN during a stream, Sill automatically tries to reconnect over Tailscale when available. Video and audio may pause briefly. **Node online** means Tailscale is available. The stream may still use a different route. Check the connection details in the Sill session settings to see which route the stream is using.
 
 Each app runs its own Tailscale node. Quitting Sill stops that node. Turning off Tailscale keeps your sign-in. To revoke a node, clear its local identity and remove it from the [Tailscale admin console](https://login.tailscale.com/admin/machines).
 

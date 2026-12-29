@@ -3,6 +3,8 @@
 from pathlib import Path
 import plistlib
 import shutil
+import subprocess
+import sys
 
 overlay = Path(__file__).resolve().parent
 root = overlay.parent
@@ -104,5 +106,6 @@ if __name__ == "__main__":
                         ignore=shutil.ignore_patterns("xcuserdata", "DerivedData", ".build"))
     shutil.copy2(overlay / "SillTailscale.swift", app)
     integrate()
+    subprocess.run([sys.executable, overlay / "iOS/prepare.py", app], check=True)
     configure()
     print(f"Prepared {app}")
