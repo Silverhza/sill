@@ -1,4 +1,4 @@
-// Package main builds as a C archive for Sill's iOS target.
+// Package main builds as a C archive for Sill on iOS or macOS.
 package main
 
 import "C"

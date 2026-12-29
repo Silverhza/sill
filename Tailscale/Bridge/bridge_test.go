@@ -35,11 +35,25 @@ func TestTargets(t *testing.T) {
 	}
 }
 
+func waitFor(t *testing.T, label string, ready func() bool) {
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	t.Helper()
+	for !ready() {
+		select {
+		case <-time.After(30 * time.Millisecond):
+		case <-ctx.Done():
+			t.Fatalf("waiting for %s: %v", label, ctx.Err())
+		}
+	}
+}
+
 // The control server, DERP and STUN all run on loopback. No production account,
 // credential or installed Tailscale client is used by this test.
-func TestTailnet(t *testing.T) {
+func testNodes(t *testing.T) (*tsnet.Server, []netip.Addr, string, *testcontrol.Server) {
+	t.Helper()
 	netns.SetEnabled(false)
-	defer netns.SetEnabled(true)
+	t.Cleanup(func() { netns.SetEnabled(true) })
 	envknob.SetenvForTest(t, "TS_DISABLE_PORTMAPPER", "1")
 	for _, name := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CLIENT_SECRET", "TS_CLIENT_ID", "TS_ID_TOKEN", "TS_AUDIENCE", "TSNET_FORCE_LOGIN"} {
 		t.Setenv(name, "")
@@ -49,7 +63,7 @@ func TestTailnet(t *testing.T) {
 		RequireAuth: true, MagicDNSDomain: "lab.ts.net", Logf: logger.Discard,
 	}
 	control.HTTPTestServer = httptest.NewServer(control)
-	defer control.HTTPTestServer.Close()
+	t.Cleanup(control.HTTPTestServer.Close)
 	t.Setenv("TS_CONTROL_URL", control.BaseURL())
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -59,19 +73,9 @@ func TestTailnet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer mac.Close()
+	t.Cleanup(func() { mac.Close() })
 	var macIPs []netip.Addr
-	wait := func(label string, ready func() bool) {
-		t.Helper()
-		for !ready() {
-			select {
-			case <-time.After(30 * time.Millisecond):
-			case <-ctx.Done():
-				t.Fatalf("waiting for %s: %v", label, ctx.Err())
-			}
-		}
-	}
-	wait("Mac login", func() bool {
+	waitFor(t, "Mac login", func() bool {
 		st, err := lc.Status(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -82,6 +86,21 @@ func TestTailnet(t *testing.T) {
 		macIPs = st.TailscaleIPs
 		return st.BackendState == "Running" && len(macIPs) == 2
 	})
+	dir := t.TempDir()
+	if !start(dir) || !start(dir) {
+		t.Fatal("node should start once")
+	}
+	t.Cleanup(stop)
+	waitFor(t, "Sill browser login URL", func() bool {
+		s := status()
+		return s.State == "NeedsLogin" && strings.HasPrefix(s.AuthURL, control.BaseURL()+"/") && control.CompleteAuth(s.AuthURL)
+	})
+	waitFor(t, "Sill running", func() bool { return status().State == "Running" })
+	return mac, macIPs, dir, control
+}
+
+func TestTailnet(t *testing.T) {
+	mac, macIPs, dir, control := testNodes(t)
 	ln, err := mac.Listen("tcp", ":7654")
 	if err != nil {
 		t.Fatal(err)
@@ -97,16 +116,6 @@ func TestTailnet(t *testing.T) {
 		}
 	}()
 
-	dir := t.TempDir()
-	if !start(dir) || !start(dir) {
-		t.Fatal("node should start once")
-	}
-	defer stop()
-	wait("Sill browser login URL", func() bool {
-		s := status()
-		return s.State == "NeedsLogin" && strings.HasPrefix(s.AuthURL, control.BaseURL()+"/") && control.CompleteAuth(s.AuthURL)
-	})
-	wait("Sill running", func() bool { return status().State == "Running" })
 	ip := status().IP
 	if ip == "" {
 		t.Fatal("missing Tailscale IP")
@@ -157,7 +166,7 @@ func TestTailnet(t *testing.T) {
 	if !start(dir) {
 		t.Fatal("restart failed")
 	}
-	wait("Sill restart", func() bool { return status().State == "Running" })
+	waitFor(t, "Sill restart", func() bool { return status().State == "Running" })
 	if status().IP != ip || control.NumNodes() != 2 {
 		t.Fatal("restart changed identity")
 	}

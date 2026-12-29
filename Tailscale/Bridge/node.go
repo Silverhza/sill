@@ -16,10 +16,14 @@ import (
 )
 
 type snapshot struct {
-	State   string `json:"state"`
-	AuthURL string `json:"authURL,omitempty"`
-	IP      string `json:"ip,omitempty"`
-	Error   string `json:"error,omitempty"`
+	State       string `json:"state"`
+	AuthURL     string `json:"authURL,omitempty"`
+	IP          string `json:"ip,omitempty"`
+	Error       string `json:"error,omitempty"`
+	IPv6        string `json:"ipv6,omitempty"`
+	DNSName     string `json:"dnsName,omitempty"`
+	ListenPort  int    `json:"listenPort,omitempty"`
+	ListenError string `json:"listenError,omitempty"`
 }
 
 type node struct {
@@ -29,6 +33,7 @@ type node struct {
 	ready    chan struct{} // closed once Start returns; also publishes startErr
 	startErr error
 	users    sync.WaitGroup
+	incoming incoming
 }
 
 // Never hold this lock during startup, shutdown, a status query or a dial.
@@ -51,7 +56,7 @@ func start(dir string) bool {
 	ctx, cancel := context.WithCancel(context.Background())
 	n := &node{
 		server: &tsnet.Server{
-			Dir: dir, Hostname: "sill-ios",
+			Dir: dir, Hostname: nodeHostname,
 			// Interactive login URLs go only to the in-app login UI.
 			UserLogf: func(string, ...any) {},
 		},
@@ -87,6 +92,7 @@ func stop() {
 	n.cancel()
 	<-n.ready
 	n.users.Wait()
+	n.incoming.close()
 	n.server.Close()
 	active.Lock()
 	active.stopping = false
@@ -119,9 +125,18 @@ func status() snapshot {
 	case "NeedsLogin":
 		s.AuthURL = st.AuthURL
 	case "Running":
-		if len(st.TailscaleIPs) != 0 {
-			s.IP = st.TailscaleIPs[0].String()
+		for _, ip := range st.TailscaleIPs {
+			if s.IP == "" || ip.Is4() {
+				s.IP = ip.String()
+			}
+			if ip.Is6() {
+				s.IPv6 = ip.String()
+			}
 		}
+		if st.Self != nil {
+			s.DNSName = strings.TrimSuffix(st.Self.DNSName, ".")
+		}
+		n.incoming.describe(&s)
 	case "NoState", "":
 		s.State = "Starting"
 	}

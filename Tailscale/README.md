@@ -1,49 +1,43 @@
-# Sill iOS · 应用内 Tailscale
+# Sill 的 Tailscale 集成和发布流程
 
-这是 [Sill](https://github.com/Saffsanity/sill) 的非官方 iPhone 和 iPad 构建。Mac 上继续安装官方 Sill 和 Tailscale。iOS 客户端使用 [tsnet](https://tailscale.com/docs/features/tsnet) 在应用内加入同一个网络，不申请系统 VPN 配置。
+[下载、LiveContainer 订阅源、安装与配对](https://github.com/Silverhza/sill#readme) · [运行 GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml)
 
-| 渠道 | 未签名 IPA | SHA-256 | 对应源码 |
-| --- | --- | --- | --- |
-| 正式版 | [下载最新版](https://github.com/Silverhza/sill/releases/latest/download/Sill-Tailscale-unsigned.ipa) | [校验文件](https://github.com/Silverhza/sill/releases/latest/download/Sill-Tailscale-unsigned.ipa.sha256) | [ios-stable](https://github.com/Silverhza/sill/tree/ios-stable) |
-| Nightly | [下载最新测试版](https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa) | [校验文件](https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa.sha256) | [main](https://github.com/Silverhza/sill/tree/main) |
+## 同步策略
 
-每个正式版在 [Releases](https://github.com/Silverhza/sill/releases) 中独立保留。Nightly 使用滚动的预发布标签 `ios-nightly`。两条线沿用 Sill 的包标识，若签名时使用相同的应用标识，安装一个版本可能覆盖另一个版本。IPA 需自行签名后安装。包含小组件的版本还需签名内嵌扩展，相关 App Group 功能取决于签名工具和开发者权限。
+[main](https://github.com/Silverhza/sill/tree/main) 跟随官方 Nightly，[ios-stable](https://github.com/Silverhza/sill/tree/ios-stable) 跟随正式版。后者沿用初版分支名，现在也包含 Mac。两条分支的 `Tailscale/upstream` 记录上游标签和提交。集成代码以 `main:Tailscale/` 为准，改动后手动运行 `both` 可重建两条线。
 
-## 第一次使用
+- 每小时第 7、22、37、52 分钟各检查一次，实际运行时间取决于 GitHub 调度。只处理已发布的版本。正式版识别 `vX.Y.Z`，积压时每次按版本顺序处理一个。Nightly 读取[官方发行说明](https://github.com/Saffsanity/sill/releases/tag/nightly)中的提交 ID，构建时再与实际标签核对。滚动标签在两次检查之间被覆盖的旧构建无法补发。
+- `release.py` 选版并检查安装包、校验文件和订阅源。内容完整且上游版本未变时跳过。手动运行取各渠道最新版本，强制重新打包。若 GitHub 因长期无活动暂停定时任务，可在 Actions 中重新启用。
+- `merge.sh` 在临时检出中保留集成目录、仓库首页 `.github/README.md` 和目标分支的工作流文件。其余受版本控制的文件逐项对照上游。若有人直接改了上游部分、标签移动或待注入的接口变化，校验会终止构建。
+- 只有隔离的只读编译任务通过后，发布任务才会重建并核对相同 Git 树，追加带上游父提交的同步记录，正常推送到相应分支。发布任务不运行二进制产物。默认 GitHub Actions 令牌即可，无需提供 Tailscale 密钥或 Apple 证书。
+- `publish.py` 检查两端的包标识、版本、构建号、渠道、提交和校验值，发布后验证 GitHub 的文件哈希。正式版独立保留 `ios-vX.Y.Z` 标签，Nightly 只更新 `ios-nightly` 预发布。两种安装包和 SHA-256 也会作为 Actions 产物保留 90 天。
+- `feed.py` 从实际 IPA 读取版本和隐私权限说明，写入 LiveContainer 使用的 `buildNumber` 和 AltStore 使用的 `buildVersion`。每个 Release 附带 JSON。安装包校验通过后，只在独立的 [feeds 分支](https://github.com/Silverhza/sill/tree/feeds) 更新对应的订阅文件。相同上游提交的手动重打包沿用构建号，部分订阅工具需要手动刷新和安装。
 
-1. 在 Mac 上打开官方 Tailscale，确认在线。在官方 Sill 中开启“远程访问”（Remote Access），无需为此打开公网端口。
-2. 在 iPhone 或 iPad 的 Sill 连接页，点“添加 Mac”上方的 **Tailscale**，开启“在 Sill 内使用 Tailscale”。点击登录，在浏览器完成授权后返回。需要管理员批准的网络，请允许新节点 `sill-ios` 加入。
-3. 像平时一样配对。若手动输入配对码，可填 Mac 的 Tailscale IPv4、IPv6 或完整 MagicDNS 域名，例如 `mac.example.ts.net`。按 Mac 实际设置填写端口，默认为 TCP 7455。请确认网络访问规则允许新节点连接该端口。
-4. 在外网打开已配对的 Mac。若两端在同一局域网，可以长按已配对的 Mac 并选“远程连接”（Connect Remotely）测试。局域网、USB 和其他地址沿用上游选择规则，Sill 可能优先连通其他可用路径。
+## 代码隔离
 
-开关默认关闭。关闭后保留登录身份，重新开启可复用。清除身份只移除本机保存的数据，可在 [Tailscale 管理后台](https://login.tailscale.com/admin/machines) 删除旧节点。状态目录位于应用私有的 Application Support 内，已排除系统备份。构建不使用 Tailscale 密钥或 Apple 签名证书。
+上游的 `Sources/`、`iOSClient/`、`Package.swift`、打包脚本和根目录 README 保持原样。直接从上游工程构建会得到原版。以下脚本只在 `.build/` 的副本上应用修改。
 
-## 版本和自动更新
+| 目录或脚本 | 职责 |
+| --- | --- |
+| `Bridge/` | [tsnet](https://tailscale.com/docs/features/tsnet) 以 Go 静态库链接到两端，不创建系统 VPN。iOS 只拨号，macOS 专用文件接收入站连接。两端沿用 Sill 的 TLS、证书固定和配对。 |
+| `prepare.py`、`SillTailscale.swift` | iOS 连接页面、登录状态和拨号适配。用户启用后，远程连接的 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`、`*.ts.net` 候选地址只从已授权节点表解析。经一次性的回环端口转发，失败时可继续尝试其他候选地址。 |
+| `Mac/`、`mac-project.py` | Mac 设置、节点生命周期及 SwiftPM 链接。远程访问已开启且 Sill 绑定成功后，才允许从本节点的 Tailscale IP 到本机 `127.0.0.1` 同端口的转发。关闭或换端口会撤销旧授权。Sill 的配对和已签名地址更新会包含节点地址。 |
+| `Updates/` | 独立的 Mac 更新检查、缓存和切换界面。只认 `Silverhza/sill` 对应渠道的标签、状态和固定 ZIP 路径。用 Git 树 ID 区分同版本的新构建。官方安装器要求原作者的签名，fork 提供 GitHub 下载，由用户自行安装。 |
 
-[GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml) 每小时的第 7、22、37、52 分钟检查一次。GitHub 调度和 macOS 排队可能产生延迟。每个渠道独立检查、打包、同步和发布。
+登录状态保存在应用支持目录中，并排除系统备份。Mac 使用 `~/Library/Application Support/SillTsnet-Mac/`，iOS 使用应用私有目录。升级 Go 模块时需复查 `NetstackDialTCP` 和监听行为，并重跑测试。
 
-- 正式版只跟随官方已发布的 `vX.Y.Z` 版本。若同时有多次更新，定时运行按版本顺序逐个处理。
-- Nightly 读取官方 [nightly 发行说明](https://github.com/Saffsanity/sill/releases/tag/nightly) 中的提交 ID，构建时还会核对移动标签。开发分支的普通提交不会触发同步。
-- 上游源码和发布文件均未变化时跳过构建。若发布中断，定时任务会检查并补发缺失的产物。每次构建另存一份带上游提交号的 Actions 产物，保留 90 天。
-- 手动重打包请从 `main` 的 **Run workflow** 选择 `both`、`stable` 或 `nightly`。手动运行取最新发布版本，即使没有更新也会重新打包。
-- 只有构建通过后才会推送新源码。若接口变化或校验失败，工作流会停止。若 GitHub 因仓库长期无活动暂停定时工作流，请在 Actions 中重新启用。
+## 本地复现
 
-## 维护
-
-两条分支的 `Tailscale/upstream` 记录官方标签和确切提交。集成代码以 `main:Tailscale/` 为准，构建正式版时由工作流同步。对公共集成的修改请提交到 `main` 再手动运行两个渠道。保留 fork 的工作流，不自动引入上游发布任务。
-
-- `prepare.py` 复制官方 iOS 工程到 `.build/tailscale/source`，仅在副本添加入口和拨号适配。直接打开未处理的 Xcode 工程仍是官方客户端。
-- `SillTailscale.swift` 负责开关、状态、登录与路由。在应用内功能开启时，Sill 对 `100.64.0.0/10`、`fd7a:115c:a1e0::/48` 及 `*.ts.net` 的远程拨号会走独立的本地单次 TCP 监听。该候选地址失败时不会经系统解析重拨。Sill 可继续尝试其他候选地址。
-- `Bridge/` 根据已授权的节点表查找目标，用用户态网络栈转发字节流。原版的 TLS、证书固定、配对和会话协议保持不变。升级 Go 模块时需复查 tsnet 的 `NetstackDialTCP` 接口，并重跑测试。
-- `release.py` 选版，`merge.sh` 对照上游并暂存源码，`build.sh` 编译，`package.sh` 检查未签名包，`publish.py` 校验并发布到 fork。自动化只需默认 GitHub Actions 令牌，编译任务仅有读取权限。
-
-在 Apple 芯片 Mac 上安装 Xcode 27.1 或更新的兼容版本、Python 3、Go 1.27.4 或更高版本。完整克隆需要包含提交历史。切换到相应分支，在仓库根目录执行以下命令。
+在 Apple 芯片 Mac 上安装 Xcode 27.1 或更新的兼容版本、Python 3 和 Go 1.27.4 或更高版本。完整克隆需要包含 Git 历史，切到相应分支，在仓库根目录执行以下命令。
 
 ```bash
 Tailscale/Tests/run.sh
-(cd Tailscale/Bridge && go test -tags=ts_omit_logtail ./...)
+Tailscale/Mac/test.sh
+Tailscale/Updates/test.sh
+(cd Tailscale/Bridge && go test -race -tags=ts_omit_logtail ./...)
 python3 -m unittest discover -s Tailscale/Tests -p 'test_*.py'
 Tailscale/build.sh
+Tailscale/mac-build.sh
 ```
 
-IPA 与校验文件位于 `.build/tailscale/`。还可用 `xcrun simctl list devices available` 找到现有的 iOS 模拟器，运行 `Tailscale/Tests/Simulator/run.sh <UDID>`。该测试使用本地控制服务、两个 tsnet 节点及 TLS 回显端点，覆盖登录、IPv4、IPv6、MagicDNS、证书固定和重启。真机串流需要另行使用自己网络中的 Mac 测试。
+IPA、通用 Mac ZIP 和校验文件位于 `.build/tailscale/`。测试使用本地控制服务和真实 tsnet 节点，无需个人账号。可用 `xcrun simctl list devices available` 找到 iOS 模拟器，运行 `Tailscale/Tests/Simulator/run.sh <UDID>`，测试本地授权、IPv4、IPv6、MagicDNS、TLS 1.3、证书固定和重启。完整串流需两台实际设备及对应授权。

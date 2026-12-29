@@ -8,7 +8,7 @@ revision="$3"
 [[ "$tag" =~ ^(nightly|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]
 [[ "$base" =~ ^[a-f0-9]{40}$ && "$revision" =~ ^[a-f0-9]{40}$ ]]
 previous="$(git show "$base:Tailscale/upstream" | cut -d' ' -f2)"
-paths=(. ':!Tailscale' ':!.github/workflows')
+paths=(. ':!Tailscale' ':!.github/workflows' ':!.github/README.md')
 git diff --quiet
 git diff --cached --quiet
 # Stop if somebody edited the upstream portion of the destination branch.

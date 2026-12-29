@@ -1,0 +1,62 @@
+import Foundation
+import StreamProtocol
+
+let tree = String(repeating: "b", count: 40)
+let installed = String(repeating: "a", count: 40)
+let running = SillVersion("0.8.0")!
+let now = Date()
+
+func listing(_ channel: ForkChannel, version: String = "0.8.0", revision: String = tree,
+             tag: String? = nil, url: String? = nil, draft: Bool = false, uploaded: Bool = true) -> Data {
+    let name = tag ?? (channel == .nightly ? "ios-nightly" : "ios-v\(version)")
+    let asset = channel.asset
+    let body: [String: Any] = [
+        "tag_name": name, "draft": draft, "prerelease": channel == .nightly,
+        "body": "Release notes\r\n<!-- sill-version: \(version) -->\r\n<!-- sill-tree: \(revision) -->",
+        "assets": [
+            ["name": asset, "state": uploaded ? "uploaded" : "starter", "size": 240,
+             "browser_download_url": url ?? "https://github.com/Silverhza/sill/releases/download/\(name)/\(asset)"]
+        ]
+    ]
+    return try! JSONSerialization.data(withJSONObject: body)
+}
+
+func answer(_ listing: Data, status: Int = 200) -> UpdatePolicy.Answer {
+    .http(status: status, body: listing, etag: nil, rateLimitReset: nil)
+}
+
+let suite = "SillForkTests-\(UUID().uuidString)"
+let defaults = UserDefaults(suiteName: suite)!
+defer { defaults.removePersistentDomain(forName: suite) }
+let info = ["SillReleaseChannel": "nightly", "SillForkRevision": installed]
+var catalog = ForkCatalog(defaults: defaults, info: info)
+precondition(catalog.channel == .nightly)
+precondition(catalog.channel.feed.absoluteString == "https://api.github.com/repos/Silverhza/sill/releases/tags/ios-nightly")
+precondition(catalog.receive(answer(listing(.nightly, revision: installed)), running: running, now: now) == .upToDate(tag: "ios-nightly"))
+precondition(catalog.update(for: running) == nil)
+_ = catalog.receive(answer(listing(.nightly)), running: running, now: now)
+precondition(catalog.update(for: running)?.signed == false)
+precondition(catalog.release?.download.lastPathComponent == "Sill-Tailscale-macOS-nightly.zip")
+catalog.select(.stable)
+precondition(catalog.channel.feed.absoluteString == "https://api.github.com/repos/Silverhza/sill/releases/latest")
+precondition(catalog.release == nil && catalog.lastCheck == nil)
+_ = catalog.receive(answer(listing(.stable, version: "0.7.0")), running: running, now: now)
+precondition(catalog.update(for: running)?.version == SillVersion("0.7.0"))
+precondition(catalog.release?.download.lastPathComponent == "Sill-Tailscale-macOS.zip")
+let relaunched = ForkCatalog(defaults: defaults, info: info)
+precondition(relaunched.channel == .stable && relaunched.release?.offer.tag == "ios-v0.7.0")
+let stable = ForkCatalog(defaults: defaults, info: ["SillReleaseChannel": "stable", "SillForkRevision": installed])
+precondition(stable.update(for: running) == nil)
+catalog.select(.nightly)
+precondition(catalog.release?.offer.tag == "ios-nightly")
+_ = catalog.receive(answer(Data(), status: 404), running: running, now: now)
+precondition(catalog.release == nil)
+for invalid in [
+    listing(.stable, draft: true), listing(.stable, uploaded: false), listing(.nightly),
+    listing(.stable, tag: "ios-v0.8.0/../../other"), listing(.stable, revision: "123"),
+    listing(.stable, version: "0.8.0-alpha"), listing(.stable, url: "https://github.com/other/sill"),
+    listing(.stable, url: "https://github.com@other.example/release")
+] {
+    precondition(ForkRelease(invalid, channel: .stable) == nil)
+}
+print("Fork update checks passed")

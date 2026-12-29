@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect notices for the Go packages linked into the iOS bridge."""
+"""Collect notices for the Go packages linked into the Apple platform bridge."""
 
 import os
 from pathlib import Path
@@ -11,7 +11,7 @@ import sys
 def go(*args):
     return subprocess.check_output(
         ["go", *args], cwd=Path(__file__).resolve().parent / "Bridge",
-        env=dict(os.environ, GOOS="ios", GOARCH="arm64", CGO_ENABLED="1"),
+        env=dict(os.environ, GOOS=os.getenv("GOOS", "ios"), GOARCH="arm64", CGO_ENABLED="1"),
         text=True,
     ).splitlines()
 

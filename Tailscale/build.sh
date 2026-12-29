@@ -6,7 +6,7 @@ out="$PWD/.build/tailscale"
 src="$out/source/iOSClient"
 read -r tag revision < Tailscale/upstream
 echo "Building Saffsanity/sill $tag ($revision)"
-git diff --exit-code --stat "$revision" -- . ':!Tailscale' ':!.github/workflows'
+git diff --exit-code --stat "$revision" -- . ':!Tailscale' ':!.github/workflows' ':!.github/README.md'
 mkdir -p "$out"
 python3 Tailscale/prepare.py
 

@@ -1,0 +1,51 @@
+# Sill · 内置 Tailscale
+
+用 iPhone 或 iPad 远程连接自己的 Mac。这个 [Sill](https://github.com/Saffsanity/sill) 非官方分支把 Tailscale 集成到两端的应用内。**无需单独安装 Tailscale，也不占用系统 VPN**。开关默认关闭，只为 Sill 的远程连接提供网络。
+
+## 下载
+
+| 渠道 | iPhone / iPad | Mac 通用版 | IPA 订阅源 | 发行说明 |
+| --- | --- | --- | --- | --- |
+| Stable 正式版 | [未签名 IPA](https://github.com/Silverhza/sill/releases/latest/download/Sill-Tailscale-unsigned.ipa) | [下载 ZIP](https://github.com/Silverhza/sill/releases/latest/download/Sill-Tailscale-macOS.zip) | [stable.json](https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json) | [正式版](https://github.com/Silverhza/sill/releases/latest) |
+| Nightly 每夜版 | [未签名 IPA](https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-nightly-unsigned.ipa) | [下载 ZIP](https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-macOS-nightly.zip) | [nightly.json](https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json) | [每夜版](https://github.com/Silverhza/sill/releases/tag/ios-nightly) |
+
+iOS / iPadOS 17 及以上，macOS 14 及以上。Mac 包支持 Apple 芯片和 Intel。每个 [Release](https://github.com/Silverhza/sill/releases) 均提供 SHA-256 校验文件。建议两端选择同一渠道，优先使用 Stable。
+
+### LiveContainer 和兼容 AltStore 格式的订阅工具
+
+在 LiveContainer 启用来源管理功能，在 **Sources → ＋** 粘贴下方的一个地址并添加。刷新后检查版本号和构建号，再点安装。不同版本的 LiveContainer 可能需要先启用 Sources 扩展。
+
+**Stable 正式版**
+
+```text
+https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json
+```
+
+**Nightly 每夜版**
+
+```text
+https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
+```
+
+切换时先停用旧源再添加新源。两个渠道沿用同一应用标识，可能互相覆盖。订阅源提供未签名 IPA，直接安装到系统需自行签名。小组件等扩展还需单独签名，App Group 功能取决于证书和安装方式。容器内运行时，扩展、后台能力及部分系统权限可能受限。
+
+### Mac 安装和更新
+
+解压 ZIP 后退出旧版，将 `Sill.app` 放入“应用程序”。这个构建使用临时签名，未经 Apple 公证。macOS 可能要求在“系统设置 → 隐私与安全性”中确认打开，换版本后可能需要重新授权屏幕录制和辅助功能。缺少发行证书及相应授权，构建不含 Sill Camera 系统扩展，部分需要 Apple 专用权限的功能也不可用。
+
+进入 **Sill 设置 → 通用 → 更新通道**，可在稳定版和每夜版之间切换。首次默认跟随安装包，之后记住你的选择。开启自动检查后每天查询一次 `Silverhza/sill`，也可点“立即检查”。发现新版本后下载 ZIP 并手动替换。选择 Stable 可以从较新的 Nightly 切回正式版。
+
+## 首次连接
+
+1. 在 Mac 的 **Sill 设置 → 远程访问** 中启用远程访问，打开“在 Sill 内使用 Tailscale”，点登录，在浏览器里完成授权。等待出现本机地址和监听端口。无需打开互联网访问或在路由器上映射端口。
+2. 在 iPhone 或 iPad 的连接页点 **Tailscale**，打开开关并登录同一个网络。如需管理员审批，请批准 `sill-mac` 和 `sill-ios`，并允许 iOS 节点访问 Mac 的远程端口，默认为 TCP 7455。
+3. 按 Sill 的正常流程扫描配对码。也可以填写 Mac 显示的 Tailscale IP 或完整的 `*.ts.net` 域名、实际端口和配对码。旧设备若只有局域网地址，可先在局域网重连以获取新地址。
+4. 离开局域网后打开配对过的 Mac。局域网内可以长按设备，选择“远程连接”测试。Sill 仍可根据可用地址选择其他连接路径。
+
+两端在应用内各自作为一个 Tailscale 节点运行。退出 Sill 后该端不再提供连接。关闭 Tailscale 会保留登录状态，清除本机身份后可在 [Tailscale 管理后台](https://login.tailscale.com/admin/machines) 撤销节点。
+
+## 跟随官方发布
+
+[GitHub Actions](https://github.com/Silverhza/sill/actions/workflows/sill-tailscale.yml) 每 15 分钟检查上游的正式 Release 和滚动 Nightly。每个渠道根据已发布的精确提交独立同步、测试、构建和发布。GitHub 调度和 Mac 构建机排队会影响实际时间。手动运行从 `main` 选择 `stable`、`nightly` 或 `both`。
+
+[构建与隔离设计](https://github.com/Silverhza/sill/blob/main/Tailscale/README.md) · [官方项目说明](https://github.com/Silverhza/sill/blob/main/README.md) · [Apache 2.0 许可证](https://github.com/Silverhza/sill/blob/main/LICENSE)
