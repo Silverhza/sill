@@ -64,3 +64,52 @@ for url in ["http://login.tailscale.com/a/example", "https://login.tailscale.com
     precondition(SillTailscale.Status(state: "NeedsLogin", authURL: url).login == nil, url)
 }
 print("Passed Tailscale routing, bridge failure and login URL checks")
+
+// Apply our policy to the real upstream ordering on both release lines.
+// VPN last worked. The local address has its own port and must retain it.
+let shared: [LANFirst.Network] = [([192, 168, 10, 80], 24)]
+let lan = MacAddress(host: "192.168.10.23", port: 9455, kind: MacAddress.lan, via: "Wi-Fi")
+let unrelated = MacAddress(host: "192.168.11.45", kind: MacAddress.lan, via: "Wi-Fi")
+let ts = MacAddress(host: "mac.tail.ts.net", kind: MacAddress.vpn, via: "Tailscale")
+let tsIPv4 = MacAddress(host: "100.77.2.2", kind: MacAddress.vpn, via: "Tailscale")
+let original = RemoteDialPolicy.order([ts, unrelated, lan, lan], remembered: [tsIPv4], remotePort: 7455,
+                                      lastWorked: "mac.tail.ts.net|7455", localIPv4: shared)
+func routes(_ intent: LANFirst.Intent = .automatic, on networks: [LANFirst.Network] = shared,
+            enabled: Bool = true, denied: Bool = false) -> [LANFirst.Candidate] {
+    LANFirst.order(original, networks: networks, enabled: enabled, intent: intent, localDenied: denied)
+}
+
+let preferred = routes()
+precondition(preferred.map(\.host) == [lan.host, ts.host, tsIPv4.host, unrelated.host])
+precondition(preferred.first?.port == 9455 && preferred[2].remembered)
+precondition(Set(preferred) == Set(original) && preferred.count == original.count)
+precondition(routes(.remote).first?.host == ts.host)
+precondition(routes(.failover).map(\.host) == [ts.host, tsIPv4.host])
+precondition(routes(enabled: false) == original)
+precondition(routes(denied: true).first?.host == ts.host)
+precondition(routes(on: []).first?.host == ts.host)
+precondition(routes(on: [([192, 168, 10, 80], 0)]).first?.host == ts.host)
+precondition(routes(on: [([192, 168, 10, 192], 25)]).first?.host == ts.host)
+precondition(routes(on: [([192, 168, 11, 24], 24)]).first?.host == unrelated.host)
+precondition(routes(on: [([100, 77, 2, 90], 24)]).first?.host == ts.host)
+let onlyLAN = original.filter { $0.kind == MacAddress.lan }
+precondition(LANFirst.order(onlyLAN, networks: shared, enabled: true, intent: .automatic, localDenied: false) == onlyLAN)
+for name in ["awdl0", "llw0", "lo0", "utun3", "pdp_ip0", "ipsec0", "en", "en5a"] {
+    precondition(!LANFirst.isLANInterface(name))
+}
+precondition(LANFirst.isLANInterface("en0") && LANFirst.isLANInterface("en12"))
+
+func recovery(lost: Bool = true, allowed: Bool = true, active: Bool = false,
+              listed: Bool = true, cellular: Bool = false, failed: Bool = false, retries: Int = 0) -> LANFirst.Action {
+    LANFirst.recovery(lostLAN: lost, eligible: allowed, inFlight: active, listed: listed,
+                      cellularOnly: cellular, failedLocal: failed, remoteFailures: retries)
+}
+precondition(recovery() == .normal)
+precondition(recovery(lost: false, cellular: true) == .normal)
+precondition(recovery(allowed: false, cellular: true) == .normal)
+precondition(recovery(listed: false) == .dialTailnet)
+precondition(recovery(cellular: true) == .dialTailnet)
+precondition(recovery(failed: true) == .dialTailnet)
+precondition(recovery(active: true, failed: true) == .waitForDial)
+precondition(recovery(failed: true, retries: 1) == .normal)
+print("Passed LAN preference, explicit remote choice and automatic Tailscale recovery")

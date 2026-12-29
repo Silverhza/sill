@@ -29,6 +29,8 @@ https://raw.githubusercontent.com/Silverhza/sill/feeds/stable.json
 https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
 ```
 
+Stable 和 Nightly 的 IPA 订阅源彼此独立。在 Mac 上切换更新通道不会更改 iOS 订阅。如果没有看到新版本，请手动刷新所选来源并核对构建号。
+
 切换时先停用旧源再添加新源。两个渠道沿用同一应用标识，可能互相覆盖。订阅源提供未签名 IPA，直接安装到系统需自行签名。小组件等扩展还需单独签名，App Group 功能取决于证书和安装方式。容器内运行时，扩展、后台能力及部分系统权限可能受限。
 
 ### Mac 安装和更新
@@ -42,7 +44,13 @@ https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json
 1. 在 Mac 的 **Sill 设置 → 远程访问** 中启用远程访问，打开“在 Sill 内使用 Tailscale”，点登录，在浏览器里完成授权。等待出现本机地址和监听端口。无需打开互联网访问或在路由器上映射端口。
 2. 在 iPhone 或 iPad 的连接页点 **Tailscale**，打开开关并登录同一个网络。如需管理员审批，请批准 `sill-mac` 和 `sill-ios`，并允许 iOS 节点访问 Mac 的远程端口，默认为 TCP 7455。
 3. 按 Sill 的正常流程扫描配对码。也可以填写 Mac 显示的 Tailscale IP 或完整的 `*.ts.net` 域名、实际端口和配对码。旧设备若只有局域网地址，可先在局域网重连以获取新地址。
-4. 离开局域网后打开配对过的 Mac。局域网内可以长按设备，选择“远程连接”测试。Sill 仍可根据可用地址选择其他连接路径。
+4. 在 iPhone 或 iPad 上允许 Sill 访问“本地网络”，然后点已配对的 Mac。要在局域网内测试远程连接，可长按这台 Mac，选择“远程连接”（Connect Remotely）。
+
+### 在 Wi-Fi 和 Tailscale 之间切换
+
+在 iOS 端启用内置 Tailscale 后，正常连接已保存的 Mac 时，即使上次走的是 Tailscale，Sill 也会优先通过 Bonjour 查找 Mac，或尝试与当前 Wi-Fi 同一子网的局域网地址。局域网连不上时，Sill 会尝试可用的 Tailscale 地址。如果已启用内置 Tailscale 并保存了这台 Mac 的 Tailscale 地址，选择“远程连接”会优先尝试该地址。
+
+串流途中离开局域网时，如果 Tailscale 可用，Sill 会自动尝试通过它重连。切换时画面和声音可能短暂中断。“节点在线”表示 Tailscale 可用，当前串流仍可能走其他路径。要确认当前串流使用的路径，请查看 Sill 会话设置中的连接信息。
 
 两端在应用内各自作为一个 Tailscale 节点运行。退出 Sill 后该端不再提供连接。关闭 Tailscale 会保留登录状态，清除本机身份后可在 [Tailscale 管理后台](https://login.tailscale.com/admin/machines) 撤销节点。
 
