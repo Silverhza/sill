@@ -2,14 +2,14 @@
   "tag_name": "ios-nightly",
   "draft": false,
   "prerelease": true,
-  "body": "基于 [Sill nightly](https://github.com/Saffsanity/sill/commit/4bb0e6e5e47d29ad04da9f1ac5d11b328057d0ec)，构建号 4677。iOS 和 macOS 都内置可选的用户态 Tailscale，可加入同一网络，无需系统 VPN 或独立的 Tailscale 应用。\n\n- **iPhone / iPad**　未签名 IPA。可在 LiveContainer 的来源管理中添加 [nightly 订阅源](https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json)，也可自行签名安装。\n- **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。仅临时签名，未经 Apple 公证。解压后手动安装，在设置 → 通用中切换更新渠道。\n- **连接**　在 Mac 设置 → 远程访问中开启远程访问和 Tailscale，在 iOS 连接页开启 Tailscale。分别登录后按 Sill 流程配对。\n\n[安装与使用](https://github.com/Silverhza/sill#readme) · [本次源码](https://github.com/Silverhza/sill/tree/bc281c19e3b0cdab517570c6d0484676eddcc210)\n\n| 文件 | SHA-256 |\n| --- | --- |\n| IPA | `cd9b2f6e99f246746aa5d3c4fd1e6a49ed607ed6ce8c57fdf2de8fa145812189` |\n| ZIP | `5aea7ffaf88b12551a7a3a986e14f51d76df39a235c776434a0b059101d4b50c` |\n\n<!-- sill-source: 4bb0e6e5e47d29ad04da9f1ac5d11b328057d0ec -->\n<!-- sill-version: 0.8.0 -->\n<!-- sill-tree: 0c16e270fe31bc4166b64c6064ef81b4571da643 -->",
+  "body": "基于 [Sill nightly](https://github.com/Saffsanity/sill/commit/4bb0e6e5e47d29ad04da9f1ac5d11b328057d0ec)，构建号 4677。iOS 和 macOS 都内置可选的用户态 Tailscale，可加入同一网络，无需系统 VPN 或独立的 Tailscale 应用。\n\n- **iPhone / iPad**　未签名 IPA。可在 LiveContainer 的来源管理中添加 [nightly 订阅源](https://raw.githubusercontent.com/Silverhza/sill/feeds/nightly.json)，也可自行签名安装。\n- **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。仅临时签名，未经 Apple 公证。解压后手动安装，在设置 → 通用中切换更新渠道。\n- **连接**　在 Mac 设置 → 远程访问中开启远程访问和 Tailscale，在 iOS 连接页开启 Tailscale。分别登录后按 Sill 流程配对。\n\n[安装与使用](https://github.com/Silverhza/sill#readme) · [本次源码](https://github.com/Silverhza/sill/tree/05e6e8a8f70da59a9be9f004f99dd6141f99c7e2)\n\n| 文件 | SHA-256 |\n| --- | --- |\n| IPA | `cd9b2f6e99f246746aa5d3c4fd1e6a49ed607ed6ce8c57fdf2de8fa145812189` |\n| ZIP | `b29c1d9163dda56d99af3d1a3ad1e33c3c2c7f61dee260512c2498836b5cdbd5` |\n\n<!-- sill-source: 4bb0e6e5e47d29ad04da9f1ac5d11b328057d0ec -->\n<!-- sill-version: 0.8.0 -->\n<!-- sill-tree: 47d953ea30c38760f138870222c5b66067f84bcb -->",
   "assets": [
     {
       "name": "Sill-Tailscale-macOS-nightly.zip",
       "state": "uploaded",
-      "size": 29991487,
+      "size": 29994483,
       "browser_download_url": "https://github.com/Silverhza/sill/releases/download/ios-nightly/Sill-Tailscale-macOS-nightly.zip",
-      "digest": "sha256:5aea7ffaf88b12551a7a3a986e14f51d76df39a235c776434a0b059101d4b50c"
+      "digest": "sha256:b29c1d9163dda56d99af3d1a3ad1e33c3c2c7f61dee260512c2498836b5cdbd5"
     }
   ]
 }
