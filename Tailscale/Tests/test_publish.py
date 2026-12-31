@@ -111,3 +111,20 @@ class PublishTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest"):
                 publish.publish(NEW, self.root, reuse_mac=True)
             run.assert_called_once()
+
+    def test_reuse_subscription(self):
+        old = b'{"apps":[{"versionDate":"1","versions":[{"date":"1","build":"123"}]}]}'
+        fresh = old.replace(b'"1"', b'"2"')
+        self.previous["assets"][2]["digest"] = "sha256:" + "a"*64
+        self.previous["assets"][4]["digest"] = "sha256:" + hashlib.sha256(old).hexdigest()
+        with patch.object(publish, "read_catalog", return_value=old):
+            def reuse(feed, digest="a"*64):
+                return publish.unchanged_subscription(self.previous, "fork/sill", TAG, UPSTREAM, digest, feed)
+            self.assertEqual(reuse(fresh), old)
+            with self.assertRaisesRegex(ValueError, "different"):
+                reuse(fresh, "b"*64)
+            with self.assertRaisesRegex(ValueError, "subscription changed"):
+                reuse(fresh.replace(b'123', b'124'))
+            self.previous["assets"][4]["digest"] = "sha256:" + "c"*64
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                reuse(fresh)

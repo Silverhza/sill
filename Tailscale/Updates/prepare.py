@@ -28,6 +28,17 @@ def prepare(root):
     edits = {model: replace(model.read_text(),
                             "AppUpdater(bundled: Self.bundled, accessGroup: Self.entitledKeychainAccessGroup())",
                             "AppUpdater(bundled: false, accessGroup: nil)")}
+    hold = "        updater.hold = { [weak self] on in self?.coordinator?.holdNewSessions(on) ?? 0 }"
+    edits[model] = replace(edits[model], hold, hold + """
+        updates.localUpdate.available = { [weak updater] in
+            guard let updater else { return false }
+            return !updater.checkerUsesTestValues() && !updater.pairing() && updater.devices().isEmpty
+        }
+        updates.localUpdate.hold = updater.hold""")
+    delegate = app / "AppDelegate.swift"
+    wait = "        if AppUpdater.waitForOtherSill(then: { [weak self] in self?.finishLaunching() }) { return }"
+    edits[delegate] = replace(delegate.read_text(), wait,
+                              wait.replace("AppUpdater.waitForOtherSill", "LocalSwap.waitForPrevious") + "\n" + wait)
     settings = app / "SettingsPanes.swift"
     edits[settings] = region(settings.read_text(), "UpdatesSection(pane: model.updates.pane,",
                              "cancel: { model.updater.cancelUpdate() }))",
@@ -36,7 +47,7 @@ def prepare(root):
     # Retain the check schedule, network limits, error handling and menu hooks.
     checker = app / "UpdateChecker.swift"
     text = replace(checker.read_text(), "private(set) var stored: UpdatePolicy.Stored",
-                   "private(set) var catalog: ForkCatalog")
+                   "private(set) var catalog: ForkCatalog\n    let localUpdate = LocalUpdate()")
     text = region(text, "let d = defaults\n        stored = UpdatePolicy.Stored(",
                   "latestSigned: d.object(forKey: UpdatePolicy.Stored.signedKey) as? Bool)",
                   "catalog = ForkCatalog(defaults: defaults)")
@@ -58,8 +69,15 @@ def prepare(root):
     # Only switch between requests. A slow answer cannot populate the wrong channel.
     edits[checker] = region(text, "    private func save(_ s: UpdatePolicy.Stored) {",
                             "        set(s.latestSigned, UpdatePolicy.Stored.signedKey)\n    }", """
+    func freshRelease(_ channel: ForkChannel) async -> ForkRelease? {
+        let answer = await channel.check { await Self.fetch(URLRequest(url: $0), session: self.session) }
+        guard case .http(200, let data, _, _) = answer else { return nil }
+        return ForkRelease(data, channel: channel)
+    }
+
     func selectChannel(_ channel: ForkChannel) {
-        guard !inFlight, channel != catalog.channel else { return }
+        guard !inFlight, !localUpdate.busy, channel != catalog.channel else { return }
+        localUpdate.message = nil
         catalog.select(channel)
         result = nil
         retryAt = nil
@@ -72,10 +90,11 @@ def prepare(root):
     # Refuse GitHub redirects, including repository moves.
     policy = app / "UpdatePolicy.swift"
     edits[policy] = replace(edits[policy], 'url.scheme == "https" && url.host == "api.github.com"', "false")
-    target = app / "ForkUpdates.swift"
-    if target.exists():
-        raise SystemExit(f"Refusing to overwrite {target}")
-    edits[target] = (here / "ForkUpdates.swift").read_text()
+    for name in ("ForkUpdates", "LocalArchive", "LocalSignature", "LocalInstall"):
+        target = app / (name + ".swift")
+        if target.exists():
+            raise SystemExit(f"Refusing to overwrite {target}")
+        edits[target] = (here / target.name).read_text()
     for path, content in edits.items():
         path.write_text(content)
 
