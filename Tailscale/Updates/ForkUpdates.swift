@@ -20,11 +20,13 @@ enum ForkChannel: String, CaseIterable {
     // Only use a valid mirror response, preserving the API's original error
     // and reset time when the mirror is missing, stale for this tag or invalid.
     @MainActor
-    func check(_ fetch: (URL) async -> UpdatePolicy.Answer) async -> UpdatePolicy.Answer {
+    func check(now: Date = Date(), _ fetch: (URL) async -> UpdatePolicy.Answer) async -> UpdatePolicy.Answer {
         let first = await fetch(feed)
         guard case .http(let status, _, _, _) = first,
               status == 403 || status == 429 || (500...599).contains(status) else { return first }
-        let mirror = URL(string: "https://raw.githubusercontent.com/Silverhza/sill/feeds/mac-\(rawValue).json")!
+        // Raw GitHub caches a moving branch for five minutes. A stale tree
+        // would offer the previous build as an update just after installing.
+        let mirror = URL(string: "https://raw.githubusercontent.com/Silverhza/sill/feeds/mac-\(rawValue).json?check=\(Int(now.timeIntervalSince1970))")!
         let fallback = await fetch(mirror)
         guard case .http(200, let data, _, _) = fallback,
               ForkRelease(data, channel: self) != nil else { return first }
@@ -117,6 +119,14 @@ struct ForkCatalog {
         installed = ForkChannel(rawValue: info["SillReleaseChannel"] as? String ?? "") ?? .stable
         revision = info["SillForkRevision"] as? String
         channel = defaults.string(forKey: Self.preference).flatMap(ForkChannel.init) ?? installed
+        // A manual replacement can leave yesterday's offer in preferences.
+        // Invalidate only the installed channel's update cache, once per tree.
+        let cache = "sill.fork.update.\(installed.rawValue)."
+        if let revision, defaults.string(forKey: cache + "installed") != revision {
+            defaults.set(revision, forKey: cache + "installed")
+            defaults.removeObject(forKey: cache + "listing")
+            defaults.removeObject(forKey: cache + "checked")
+        }
         restore()
     }
 
