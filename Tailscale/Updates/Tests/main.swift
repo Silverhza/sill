@@ -112,3 +112,41 @@ do {
 let files = try FileManager.default.contentsOfDirectory(atPath: root.path)
 precondition(files.isEmpty)
 print("Local update identity, listing and ZIP checks passed")
+
+// These tests simulate keychain results. They never request the user's keys.
+let identity = LocalSignature.Identity(fingerprint: String(repeating: "1", count: 40),
+                                       name: "Apple Development: Example", expiresAt: now.addingTimeInterval(60))
+let second = LocalSignature.Identity(fingerprint: String(repeating: "2", count: 40), name: identity.name)
+let old = LocalSignature.Identity(fingerprint: String(repeating: "3", count: 40), name: identity.name, expiresAt: now)
+let temporary = SigningInventory(installed: nil, valid: [old, identity, second], now: now)
+precondition(temporary.status() == .temporary && temporary.choices == [identity, second])
+precondition(temporary.candidate(nil) == identity && temporary.candidate(second.fingerprint) == second)
+precondition(temporary.candidate(old.fingerprint) == nil)
+precondition(SigningInventory(installed: nil, valid: []).candidate(nil) == nil)
+let signed = SigningInventory(installed: identity, valid: [second, identity], now: now)
+precondition(signed.status(now: now) == .signed && signed.candidate(second.fingerprint) == nil)
+precondition(signed.status(now: now.addingTimeInterval(61)) == .expired)
+let missing = SigningInventory(installed: identity, valid: [second], now: now)
+precondition(missing.status(now: now) == .missing && missing.candidate(nil) == nil)
+precondition(SigningInventory(installed: old, valid: [], now: now).status(now: now) == .expired)
+
+let tables = URL(fileURLWithPath: CommandLine.arguments[1])
+for language in ["en", "zh-Hans", "zh-Hant", "ja", "ko", "de", "fr", "es", "pt-BR"] {
+    let file = tables.appendingPathComponent(language + ".strings")
+    let data = try Data(contentsOf: file)
+    let table = try PropertyListSerialization.propertyList(from: data, format: nil) as! [String: String]
+    precondition(Set(table.keys) == Set(SigningText.allCases.map(\.rawValue)))
+    precondition(table.values.allSatisfy { !$0.isEmpty })
+    let guide = SigningText.guide(language: language)
+    precondition(guide.fragment == "mac-signing" && guide.host == "github.com")
+    let path = String(guide.path.dropFirst("/Silverhza/sill/blob/main/".count))
+    let repo = tables.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let readme = try String(contentsOf: repo.appendingPathComponent(path), encoding: .utf8)
+    precondition(readme.contains("name=\"mac-signing\"") || readme.contains("id=\"mac-signing\""))
+    if ["en", "zh-Hans", "zh-Hant", "ja", "ko"].contains(language) {
+        for key in ["title", "sign", "help", "refresh"] { precondition(readme.contains(table[key]!)) }
+    } else {
+        precondition(guide == SigningText.guide(language: "en"))
+    }
+}
+print("Local signing states, certificate selection, languages and guide links passed")

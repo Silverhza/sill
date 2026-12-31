@@ -12,8 +12,8 @@ swiftc -parse-as-library -module-name StreamProtocol -emit-library -static -emit
   -emit-module-path "$stage/StreamProtocol.swiftmodule" "$root/Sources/StreamProtocol/Compatibility.swift" \
   -o "$stage/libStreamProtocol.a"
 swiftc -I "$stage" -L "$stage" -lStreamProtocol \
-  "$stage"/Sources/SillMenuBar/{UpdateChecker,UpdatePolicy,UpdateArchive,ForkUpdates,LocalArchive,LocalSignature,LocalInstall}.swift \
+  "$stage"/Sources/SillMenuBar/{UpdateChecker,UpdatePolicy,UpdateArchive,ForkUpdates,LocalArchive,LocalSignature,LocalInstall,SigningSettings}.swift \
   "$here/Tests/main.swift" -o "$stage/check"
-"$stage/check"
+"$stage/check" "$here/Strings"
 swiftc "$here"/{LocalSignature,Tests/SignatureTests}.swift -o "$stage/signature"
 "$stage/signature"

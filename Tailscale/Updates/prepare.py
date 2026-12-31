@@ -90,7 +90,7 @@ def prepare(root):
     # Refuse GitHub redirects, including repository moves.
     policy = app / "UpdatePolicy.swift"
     edits[policy] = replace(edits[policy], 'url.scheme == "https" && url.host == "api.github.com"', "false")
-    for name in ("ForkUpdates", "LocalArchive", "LocalSignature", "LocalInstall"):
+    for name in ("ForkUpdates", "LocalArchive", "LocalSignature", "LocalInstall", "SigningSettings"):
         target = app / (name + ".swift")
         if target.exists():
             raise SystemExit(f"Refusing to overwrite {target}")
