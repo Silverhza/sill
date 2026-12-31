@@ -37,7 +37,11 @@ To switch channels, disable the old source before adding the new one. Both apps 
 
 Extract the ZIP, quit the old app and move `Sill.app` into Applications. This build has an ad hoc signature and has not been notarized by Apple. macOS may ask you to confirm opening it in System Settings → Privacy & Security. You may need to grant Screen Recording and Accessibility access again after an update. This build omits the Sill Camera system extension and some features that require special Apple entitlements.
 
-Go to **Sill Settings → General → Update channel** to switch between Stable and Nightly. Sill starts on the channel you installed, then remembers your selection. Enable automatic checks to query `Silverhza/sill` once a day, or click **Check Now**. Download the ZIP and replace the app manually. You can switch from a newer Nightly to an older Stable release.
+Go to **Sill Settings → General → Update channel** to switch between Stable and Nightly. Sill starts on the channel you installed, then remembers your selection. Enable automatic checks to query `Silverhza/sill` once a day, or click **Check Now**. Most users can continue downloading the ZIP and replacing the app manually. You can switch from a newer Nightly to an older Stable release.
+
+**Optional local signing** requires Sill at `/Applications/Sill.app` and a valid Apple Development code signing certificate with its private key on this Mac. When an update is available, including after a channel switch, open **Sill Settings → General** and click **Update & Restart**. The first time you do this from a public build, confirm the certificate. For later updates, click the same button. As long as that certificate and key remain valid and available, Sill reuses them without asking you to choose again. Replacing the app manually from the public ZIP changes the signature.
+
+Sill checks the ZIP against GitHub’s SHA-256 digest and signs the app locally. Your private key stays on your Mac. The update replaces only the app, preserving your settings, pairings and Tailscale data. The installer keeps a temporary copy for recovery if installation fails and leaves no backup ZIP. macOS may request permissions or Keychain access when you first change signing identities or again later.
 
 ## First connection
 

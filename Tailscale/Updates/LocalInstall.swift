@@ -1,0 +1,255 @@
+import AppKit
+import Darwin
+import Foundation
+import Observation
+import Security
+import SwiftUI
+
+/// Swap two complete bundles on the same filesystem. Keep the old one until launch.
+/// The installer never modifies a live bundle or requests administrator rights.
+struct LocalSwap {
+    static let installed = URL(fileURLWithPath: "/Applications/Sill.app", isDirectory: true)
+    struct Failure: LocalizedError {
+        let errorDescription: String?
+        init(_ en: String, _ zh: String) { errorDescription = updateWords(en, zh) }
+    }
+
+    private struct Stamp: Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let executable: ino_t
+
+        init(_ url: URL) throws {
+            var dir = stat(), file = stat()
+            guard url.lastPathComponent == "Sill.app", lstat(url.path, &dir) == 0,
+                  dir.st_mode & S_IFMT == S_IFDIR,
+                  lstat(url.appendingPathComponent("Contents/MacOS/Sill").path, &file) == 0,
+                  file.st_mode & S_IFMT == S_IFREG else {
+                throw Failure("Check the location of Sill.app.", "请检查 Sill.app 的安装位置。")
+            }
+            device = dir.st_dev
+            inode = dir.st_ino
+            executable = file.st_ino
+        }
+    }
+
+    let app: URL
+    let directory: URL
+    private let before: Stamp
+
+    init(app: URL = Self.installed) throws {
+        self.app = app
+        before = try Stamp(app)
+        let dir = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                             appropriateFor: app, create: true)
+        var s = stat()
+        guard lstat(dir.path, &s) == 0, s.st_mode & S_IFMT == S_IFDIR, s.st_uid == getuid(),
+              s.st_dev == before.device, chmod(dir.path, 0o700) == 0 else {
+            throw Failure("Cannot create a private staging folder.", "无法创建私有暂存目录。")
+        }
+        directory = dir
+    }
+
+    /// Only clean up a new download. Never discard the original after a failed rollback.
+    func discard() {
+        let staged = directory.appendingPathComponent("Sill.app")
+        if (try? Stamp(staged)) != before { try? FileManager.default.removeItem(at: directory) }
+    }
+
+    @MainActor func replace(signer: String, launch: () async throws -> Void) async throws {
+        let staged = directory.appendingPathComponent("Sill.app", isDirectory: true)
+        let after = try Stamp(staged)
+        guard try Stamp(app) == before, try LocalSignature.signer(of: staged) == signer,
+              renamex_np(staged.path, app.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw Failure("Cannot replace this copy. Check App Management and folder permissions.",
+                          "无法替换应用，请检查“应用管理”和目录权限。")
+        }
+        do {
+            guard try Stamp(staged) == before, try Stamp(app) == after,
+                  try LocalSignature.signer(of: app) == signer else {
+                throw Failure("The installed signature changed.", "安装后的签名发生了变化。")
+            }
+            try await launch()
+        } catch {
+            guard (try? Stamp(app)) == after, (try? Stamp(staged)) == before,
+                  renamex_np(staged.path, app.path, UInt32(RENAME_SWAP)) == 0 else {
+                throw Failure("Automatic rollback failed. Check the old copy in \(directory.path)",
+                              "自动恢复失败，请检查原应用目录 \(directory.path)")
+            }
+            throw error
+        }
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    // Both processes run only until Launch Services confirms the new copy
+    // launched. The new host waits for the old one to release its listeners.
+    private static let parentFlag = "--sill-local-update-parent"
+
+    @MainActor static func startReplacement() async throws {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        config.activates = false
+        config.addsToRecentItems = false
+        config.allowsRunningApplicationSubstitution = false
+        config.arguments = [parentFlag, String(getpid())]
+        let child = try await NSWorkspace.shared.openApplication(at: installed, configuration: config)
+        let deadline = Date().addingTimeInterval(15)
+        while !child.isFinishedLaunching && !child.isTerminated && Date() < deadline {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        guard child.processIdentifier != getpid(), !child.isTerminated, child.isFinishedLaunching,
+              child.bundleURL?.standardizedFileURL.path == installed.path,
+              sameProcessImage(child.processIdentifier, onDisk: installed) else {
+            throw Failure("The new app could not start. The update was cancelled.",
+                          "新版本未能启动，已取消本次更新。")
+        }
+    }
+
+    static func sameProcessImage(_ pid: pid_t, onDisk app: URL) -> Bool {
+        var guest: SecCode?, running: SecStaticCode?, disk: SecStaticCode?
+        let attributes = [kSecGuestAttributePid as String: NSNumber(value: pid)] as CFDictionary
+        func identifier(_ code: SecStaticCode) -> Data? {
+            var info: CFDictionary?
+            guard SecCodeCopySigningInformation(code, [], &info) == errSecSuccess else { return nil }
+            return (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data
+        }
+        guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &guest) == errSecSuccess, let guest,
+              SecCodeCopyStaticCode(guest, [], &running) == errSecSuccess, let running,
+              SecStaticCodeCreateWithPath(app as CFURL, [], &disk) == errSecSuccess, let disk,
+              let expected = identifier(disk) else { return false }
+        return identifier(running) == expected
+    }
+
+    @MainActor static func waitForPrevious(then start: @escaping @MainActor () -> Void) -> Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: parentFlag), args.indices.contains(i + 1),
+              let pid = pid_t(args[i + 1]), pid > 1, pid != getpid(),
+              let old = NSRunningApplication(processIdentifier: pid),
+              old.bundleIdentifier == Bundle.main.bundleIdentifier else { return false }
+        let deadline = Date().addingTimeInterval(30)
+        let timer = Timer(timeInterval: 0.2, repeats: true) { timer in
+            MainActor.assumeIsolated {
+                if old.isTerminated || (kill(pid, 0) != 0 && errno == ESRCH) {
+                    timer.invalidate()
+                    start()
+                } else if Date() >= deadline {
+                    timer.invalidate()
+                    NSApp.terminate(nil)
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        return true
+    }
+}
+
+/// A local, user-initiated operation. Neither scheduled checks nor an update
+/// feed can request a signature. The installed app pins subsequent updates.
+@MainActor @Observable
+final class LocalUpdate {
+    private(set) var busy = false
+    var message: String?
+    @ObservationIgnored var available: () -> Bool = { false }
+    @ObservationIgnored var hold: (Bool) -> Int = { _ in 1 }
+
+    private func confirm(_ choices: [LocalSignature.Identity], release: ForkRelease,
+                         channel: ForkChannel) async -> LocalSignature.Identity? {
+        guard let window = NSApp.keyWindow else { return nil }
+        let alert = NSAlert()
+        alert.messageText = updateWords("Sign and restart Sill?", "使用本机证书安装并重启 Sill？")
+        let source = "Silverhza/sill · " + channel.title + " " + release.versionString + " · " + release.tree.prefix(8)
+        let text = updateWords("Only proceed if you trust this GitHub release. The private key stays on this Mac.",
+                               "请确认你信任此 GitHub 版本。私钥保留在这台 Mac。")
+        let notice = updateWords("You may need to grant permissions again after changing identities.", "首次更换签名身份后，可能需要重新授权。")
+        alert.informativeText = String(source) + "\n\n" + text + "\n" + notice
+        let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 28))
+        for id in choices { picker.addItem(withTitle: id.name + " · " + String(id.fingerprint.suffix(8))) }
+        alert.accessoryView = picker
+        alert.addButton(withTitle: updateWords("Sign & Install", "签名并安装"))
+        alert.addButton(withTitle: updateWords("Cancel", "取消"))
+        guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn, choices.indices.contains(picker.indexOfSelectedItem) else { return nil }
+        return choices[picker.indexOfSelectedItem]
+    }
+
+    func start(_ checker: UpdateChecker, release: ForkRelease) {
+        guard !busy else { return }
+        busy = true
+        message = nil
+        let channel = checker.catalog.channel
+        Task {
+            defer { busy = false }
+            do {
+                let app = LocalSwap.installed
+                guard Bundle.main.bundleURL.standardizedFileURL.path == app.path,
+                      Bundle.main.bundleIdentifier == "me.saffer.sill.mac",
+                      !checker.configuration.testPattern, !checker.configuration.testFeed,
+                      LocalSwap.sameProcessImage(getpid(), onDisk: app),
+                      checker.offer != nil, release.installable else {
+                    throw LocalSwap.Failure("Run Sill from /Applications/Sill.app.", "请在 /Applications/Sill.app 中运行 Sill。")
+                }
+                let occupied = LocalSwap.Failure("Disconnect devices and finish pairing before installing.",
+                                                 "请先断开串流设备并结束配对，再安装更新。")
+                guard available() else { throw occupied }
+                let (previous, choices) = try await Task.detached {
+                    let old = try LocalSignature.signer(of: app)
+                    let ids = try LocalSignature.identities().filter { old == nil || $0.fingerprint == old }
+                    return (old, ids)
+                }.value
+                guard !choices.isEmpty else {
+                    throw LocalSwap.Failure("A matching Apple Development identity is required. You can still download the ZIP.",
+                                            "未找到匹配的 Apple Development 签名身份。仍可手动下载 ZIP。")
+                }
+                let identity: LocalSignature.Identity
+                if previous == nil {
+                    guard let picked = await confirm(choices, release: release, channel: channel) else { return }
+                    identity = picked
+                } else {
+                    identity = choices[0]
+                }
+                message = updateWords("Downloading and verifying…", "正在下载并验证…")
+                let stale = LocalSwap.Failure("The release changed or could not be verified. Check for updates again.",
+                                             "发布版本已变化或无法验证，请重新检查更新。")
+                guard checker.catalog.channel == channel, let verified = await checker.freshRelease(channel),
+                      release.matches(verified) else { throw stale }
+                let swap = try LocalSwap()
+                defer { swap.discard() }
+                let staged = try await LocalArchive.prepare(release: verified, channel: channel, in: swap.directory)
+                message = updateWords("Signing locally…", "正在本机签名…")
+                try await Task.detached {
+                    try LocalSignature.sign(staged, using: identity, matching: app)
+                }.value
+                guard checker.catalog.channel == channel, checker.offer != nil,
+                      checker.catalog.release?.matches(verified) == true else { throw stale }
+                guard available() else { throw occupied }
+                guard hold(true) == 0 else { _ = hold(false); throw occupied }
+                do {
+                    guard available() else { throw occupied }
+                    try await swap.replace(signer: identity.fingerprint, launch: LocalSwap.startReplacement)
+                } catch {
+                    _ = hold(false)
+                    throw error
+                }
+                message = updateWords("Restarting Sill…", "正在重启 Sill…")
+                let quit = Timer(timeInterval: 0.1, repeats: false) { _ in
+                    MainActor.assumeIsolated { NSApp.terminate(nil) }
+                }
+                RunLoop.main.add(quit, forMode: .common)
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+}
+
+struct LocalInstallButton: View {
+    let checker: UpdateChecker
+    let release: ForkRelease
+    var body: some View {
+        HStack {
+            if checker.localUpdate.busy { ProgressView().controlSize(.small) }
+            Button(updateWords("Update & Restart", "更新并重启")) {
+                checker.localUpdate.start(checker, release: release)
+            }.disabled(checker.localUpdate.busy)
+        }
+    }
+}

@@ -7,14 +7,15 @@ let running = SillVersion("0.8.0")!
 let now = Date()
 
 func listing(_ channel: ForkChannel, version: String = "0.8.0", revision: String = tree,
-             tag: String? = nil, url: String? = nil, draft: Bool = false, uploaded: Bool = true) -> Data {
+             tag: String? = nil, url: String? = nil, draft: Bool = false, uploaded: Bool = true,
+             digest: String = String(repeating: "3", count: 64), size: Int = 240) -> Data {
     let name = tag ?? (channel == .nightly ? "ios-nightly" : "ios-v\(version)")
     let asset = channel.asset
     let body: [String: Any] = [
         "tag_name": name, "draft": draft, "prerelease": channel == .nightly,
-        "body": "Release notes\r\n<!-- sill-version: \(version) -->\r\n<!-- sill-tree: \(revision) -->",
+        "body": "Release notes\r\n<!-- sill-source: \(installed) -->\r\n<!-- sill-version: \(version) -->\r\n<!-- sill-tree: \(revision) -->",
         "assets": [
-            ["name": asset, "state": uploaded ? "uploaded" : "starter", "size": 240,
+            ["name": asset, "state": uploaded ? "uploaded" : "starter", "size": size, "digest": "sha256:" + digest,
              "browser_download_url": url ?? "https://github.com/Silverhza/sill/releases/download/\(name)/\(asset)"]
         ]
     ]
@@ -81,3 +82,27 @@ for channel in ForkChannel.allCases {
     }
 }
 print("Fork update checks passed")
+
+// A browser-only listing can never become a locally signed update. A fresh
+// check must prove the same channel, release, build and exact ZIP.
+let release = ForkRelease(listing(.nightly), channel: .nightly)!
+precondition(release.installable && release.matches(release))
+for other in [listing(.nightly, revision: installed), listing(.nightly, version: "0.9.0"),
+              listing(.nightly, digest: String(repeating: "4", count: 64)), listing(.nightly, size: 245)] {
+    precondition(!release.matches(ForkRelease(other, channel: .nightly)!))
+}
+precondition(!release.matches(ForkRelease(listing(.stable), channel: .stable)!))
+for malformed in [listing(.nightly, size: 128 * 1024 * 1024 + 1), listing(.nightly, digest: ""),
+                  listing(.nightly, digest: String(repeating: "z", count: 64))] {
+    precondition(ForkRelease(malformed, channel: .nightly)?.installable != true)
+}
+let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions:0o700])
+defer {try? FileManager.default.removeItem(at: root)}
+do {
+    _ = try LocalArchive.stage(Data(repeating: 0, count: Int(release.size)), release:release, channel:.nightly, in:root)
+    fatalError("accepted mismatching SHA-256")
+} catch {}
+let files = try FileManager.default.contentsOfDirectory(atPath: root.path)
+precondition(files.isEmpty)
+print("Local update identity, listing and ZIP checks passed")

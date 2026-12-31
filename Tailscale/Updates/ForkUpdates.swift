@@ -2,7 +2,7 @@ import Foundation
 import StreamProtocol
 import SwiftUI
 
-private func updateWords(_ english: String, _ chinese: String) -> String {
+func updateWords(_ english: String, _ chinese: String) -> String {
     Locale.preferredLanguages.first?.hasPrefix("zh") == true ? chinese : english
 }
 
@@ -37,6 +37,7 @@ struct ForkRelease {
         struct Asset: Decodable {
             let name, state, browser_download_url: String
             let size: Int64
+            let digest: String?
         }
         let tag_name, body: String
         let prerelease, draft: Bool
@@ -46,6 +47,22 @@ struct ForkRelease {
     let tree: String
     let offer: UpdatePolicy.Offer
     let download: URL
+    let versionString, source, digest: String
+    let size: Int64
+
+    // Reading a listing and opening a browser are still possible for older
+    // releases. Signing always requires complete metadata from a fresh check.
+    var installable: Bool {
+        size > 0 && size <= 128 * 1024 * 1024 &&
+        digest.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil && digest.utf8.count == 64 &&
+        source.range(of: #"^[a-f0-9]{40}$"#, options: .regularExpression) != nil && source.utf8.count == 40
+    }
+
+    func matches(_ other: Self) -> Bool {
+        installable && other.installable && download == other.download &&
+        digest == other.digest && size == other.size && versionString == other.versionString &&
+        tree == other.tree && source == other.source
+    }
 
     // Treat the API response and the cached copy as untrusted. Never take a URL
     // from either. The only downloads we offer are the two Mac archives.
@@ -70,10 +87,14 @@ struct ForkRelease {
               tag == (channel == .stable ? "ios-v\(number)" : "ios-nightly") else { return nil }
         let root = "https://github.com/Silverhza/sill/releases"
         let archive = "\(root)/download/\(tag)/\(channel.asset)"
-        guard listing.assets.contains(where: {
-            $0.name == channel.asset && $0.state == "uploaded" && $0.size > 0 && $0.browser_download_url == archive
-        }) else { return nil }
+        let assets = listing.assets.filter { $0.name == channel.asset }
+        guard assets.count == 1, let asset = assets.first, asset.state == "uploaded",
+              asset.size > 0, asset.browser_download_url == archive else { return nil }
         self.tree = tree
+        versionString = number
+        source = marker("source") ?? ""
+        size = asset.size
+        digest = asset.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil } ?? ""
         // The menu opens the release notes. Only an explicit click in Settings
         // downloads a ZIP. Upstream's unattended installer requires its own keys.
         offer = UpdatePolicy.Offer(version: version, tag: tag, url: URL(string: "\(root)/tag/\(tag)")!)
@@ -154,11 +175,11 @@ struct ForkUpdatesSection: View {
                    selection: Binding(get: { checker.catalog.channel }, set: { checker.selectChannel($0) })) {
                 ForEach(ForkChannel.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            .disabled(checker.phase == .checking)
+            .disabled(checker.phase == .checking || checker.localUpdate.busy)
             Toggle(updateWords("Check for updates automatically", "自动检查更新"), isOn: $automatic)
             LabeledContent {
                 Button(updateWords("Check Now", "立即检查")) { checker.checkNow() }
-                    .disabled(!pane.canCheck)
+                    .disabled(!pane.canCheck || checker.localUpdate.busy)
             } label: {
                 Text(pane.line)
                     .foregroundStyle(pane.failed ? Color.orange : Color.primary)
@@ -170,11 +191,17 @@ struct ForkUpdatesSection: View {
                     Link(updateWords("Release notes", "发行说明"), destination: release.offer.url)
                     Link(updateWords("Download ZIP", "下载 ZIP"), destination: release.download)
                 }
+                if release.installable {
+                    LocalInstallButton(checker: checker, release: release)
+                }
+            }
+            if let message = checker.localUpdate.message {
+                Text(message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }
         } footer: {
             let revision = String(catalog.revision?.prefix(8) ?? "")
-            Text(updateWords("Installed \(catalog.installed.title) \(revision). Sill checks Silverhza/sill on GitHub once a day when enabled. Download and install updates manually.",
-                             "当前为\(catalog.installed.title) \(revision)。开启自动检查后，Sill 每天查询一次 GitHub 上的 Silverhza/sill。请手动下载并安装更新。"))
+            Text(updateWords("Installed \(catalog.installed.title) \(revision). Automatic checks run daily. Use the same local Apple Development identity for each update to help retain permissions. A manual ZIP replacement changes that identity.",
+                             "当前为\(catalog.installed.title) \(revision)。开启自动检查后每天查询一次。每次更新使用同一本机 Apple Development 证书有助于保留授权。手动用 ZIP 覆盖会改变签名身份。"))
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

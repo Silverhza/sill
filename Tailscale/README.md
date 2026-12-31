@@ -26,7 +26,11 @@
 | `prepare.py`、`SillTailscale.swift` | iOS 连接页面、登录状态和拨号适配。用户启用后，远程连接的 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`、`*.ts.net` 候选地址只从已授权节点表解析。经一次性的回环端口转发，失败时可继续尝试其他候选地址。 |
 | `Tailscale/iOS/` | 接入 iOS 的地址选择和自动重连流程，保留 Sill 的配对、证书固定和重试限制。 |
 | `Mac/`、`mac-project.py` | Mac 设置、节点生命周期及 SwiftPM 链接。远程访问已开启且 Sill 绑定成功后，才允许从本节点的 Tailscale IP 到本机 `127.0.0.1` 同端口的转发。关闭或换端口会撤销旧授权。Sill 的配对和已签名地址更新会包含节点地址。 |
-| `Updates/` | 独立的 Mac 更新检查、缓存和切换界面。只认 `Silverhza/sill` 对应渠道的标签、状态和固定 ZIP 路径。GitHub API 限流时会读取同一仓库 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，按相同规则验证。用 Git 树 ID 区分同版本的新构建。官方安装器要求原作者的签名，fork 提供 GitHub 下载，由用户自行安装。 |
+| `Tailscale/Updates/` | 独立的 Mac 更新检查、缓存和切换界面。只认 `Silverhza/sill` 对应渠道的标签、状态和固定 ZIP 路径。GitHub API 限流时会读取同一仓库 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，按相同规则验证。用 Git 树 ID 区分同版本的新构建。官方安装器要求原作者的签名。此目录另含可选的本机签名更新工具。 |
+
+公开的 Mac ZIP 仍使用临时签名，未经 Apple 公证。大多数用户可照常手动安装。如需**在 Mac 上签名更新**，请将 Sill 安装在 `/Applications/Sill.app`，并在这台 Mac 上备好有效的 Apple Development 代码签名证书和配套私钥。有更新时（包括切换通道后），在 **Sill 设置 → 通用** 点“更新并重启”。从公开版首次使用此功能时，需要确认证书。之后只要原证书和私钥仍可用，每次点同一按钮即可复用，无需重选。直接用公开 ZIP 覆盖会改变签名。
+
+Sill 按 GitHub 提供的 SHA-256 校验 ZIP，在本机签名，私钥不会离开 Mac。更新只替换应用，保留设置、配对记录和 Tailscale 数据。安装期间仅临时保留旧版以便失败时恢复，不保存备份 ZIP。首次更换签名身份时，macOS 可能要求重新授权或允许访问钥匙串，之后也可能再次询问。
 
 请允许 Sill 访问本地网络。启用 iOS 内置 Tailscale 后，正常连接已保存的 Mac 时，Sill 会先通过 Bonjour 查找 Mac 或尝试与当前 Wi-Fi 同一子网的局域网地址，再尝试上次连接成功的 Tailscale 地址。连接列表中的“优先 Wi-Fi”和“优先 Tailscale”表示拨号顺序。“节点在线”表示节点可用。串流开始后，窗口选择栏的齿轮按钮和会话设置中的连接信息显示实际路径。
 

@@ -2,6 +2,7 @@
 """Publish matching iOS and Mac builds, then advance this channel's subscription."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -13,7 +14,7 @@ import zipfile
 
 import feed
 from release import (asset_name, mac_name, channel_for, feed_name, feed_url, BRANCHES, UPSTREAM,
-                     api, complete, published, version)
+                     api, complete, published, read_catalog, version)
 
 
 def git(*args):
@@ -123,9 +124,31 @@ def verify(ipa, mac, tag, revision, tree, ios_build, mac_build):
     return info, privacy
 
 
-def publish(commit, directory, *, reuse_mac=False):
-    if reuse_mac and os.environ.get("GITHUB_ACTIONS") == "true":
-        raise ValueError("Mac reuse is limited to local publishing")
+def unchanged_subscription(previous, repo, tag, revision, mobile_hash, rendered):
+    """A Mac-only hotfix must not generate a new iOS subscription date."""
+    if not complete(previous, revision) or previous["tag_name"] != "ios-" + tag:
+        raise ValueError("Expected a complete matching public release")
+    existing = {a["name"]: a.get("digest") for a in previous["assets"] if a["state"] == "uploaded"}
+    if existing.get(asset_name(tag)) != "sha256:" + mobile_hash:
+        raise ValueError("The IPA is different from the current release")
+    old = read_catalog(repo, feed_name(tag))
+    if not old or existing.get(feed_name(tag)) != "sha256:" + hashlib.sha256(old).hexdigest():
+        raise ValueError("The public iOS subscription does not match the release")
+    expected = json.loads(rendered)
+    before = json.loads(old)["apps"][0]
+    app = expected["apps"][0]
+    app["versionDate"] = before["versionDate"]
+    app["versions"][0]["date"] = before["versions"][0]["date"]
+    if expected != json.loads(old):
+        raise ValueError("The subscription changed beyond the publication date")
+    return old
+
+
+def publish(commit, directory, *, reuse_mac=False, reuse_ios=False):
+    if (reuse_mac or reuse_ios) and os.environ.get("GITHUB_ACTIONS") == "true":
+        raise ValueError("Artifact reuse is limited to local publishing")
+    if reuse_mac and reuse_ios:
+        raise ValueError("Select only one platform to reuse")
     if not re.fullmatch("[a-f0-9]{40}", commit):
         raise ValueError("Expected a full fork commit ID")
     repo = os.environ.get("GITHUB_REPOSITORY", "Silverhza/sill")
@@ -151,13 +174,15 @@ def publish(commit, directory, *, reuse_mac=False):
         info, privacy = verify(ipa, mac, tag, sha, mac_tree, ios_build, mac_build)
         number, build = info["CFBundleShortVersionString"], info["CFBundleVersion"]
         subscription = feed.render(repo, tag, sha, info, ipa.stat().st_size, mobile_hash, privacy)
+        if reuse_ios:
+            subscription = unchanged_subscription(previous, repo, tag, sha, mobile_hash, subscription)
         (root / feed_name(tag)).write_bytes(subscription)
         title = f"Sill {number} · Tailscale · " + (f"Nightly {sha[:8]}" if nightly else "Stable")
         notes = f"""基于 [Sill {tag}](https://github.com/{UPSTREAM}/commit/{sha})，iOS 构建号 {build}，Mac 构建号 {mac_build}。iOS 和 macOS 都内置可选的用户态 Tailscale，可加入同一网络，无需系统 VPN 或独立的 Tailscale 应用。
 
 - **iPhone / iPad**　未签名 IPA。可在 LiveContainer 的来源管理中添加 [{channel} 订阅源]({feed_url(repo, tag)})，也可自行签名安装。
 - **串流路径**　手机的窗口选择栏会显示实际使用的 Wi-Fi 或 Tailscale。已配对的 Mac 在局域网断开后可通过 Tailscale 重连。回到 Wi-Fi 后，手机会先验证局域网连接，成功再切回。
-- **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。仅临时签名，未经 Apple 公证。解压后手动安装，在设置 → 通用中切换更新渠道。
+- **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。公开包为临时签名，未经 Apple 公证。首次安装请将 Sill.app 放到“应用程序”。在设置 → 通用切换渠道。已有 Apple Development 证书的用户可点“更新并重启”，首次确认证书，之后沿用本机签名并保留数据。
 - **Mac 中继**　优先使用设备间 UDP 直连。内置 Tailscale 的 DERP 中继默认通过 Clash（`127.0.0.1:7897`），支持在设置 → 远程访问 → Tailscale 修改 HTTP 代理地址和端口。代理不可用时自动尝试直接连接 DERP。
 - **连接**　在 Mac 设置 → 远程访问中开启远程访问和 Tailscale，在 iOS 连接页开启 Tailscale。分别登录后按 Sill 流程配对。启用内置 Tailscale 后，iOS 常规连接优先尝试局域网，局域网连接失败时会自动尝试可用的 Tailscale 地址。
 
@@ -180,6 +205,8 @@ def publish(commit, directory, *, reuse_mac=False):
         if previous:
             existing = {a["name"]: a.get("digest") for a in previous["assets"] if a["state"] == "uploaded"}
             changed = [root / name for name, digest in hashes.items() if existing.get(name) != digest]
+            if reuse_ios and any(file.name not in (mac.name, mac.name + ".sha256") for file in changed):
+                raise ValueError("Refusing to change any mobile files in a Mac-only update")
             if reuse_mac:
                 if any(file.name in (mac.name, mac.name + ".sha256") for file in changed):
                     raise ValueError("Mac ZIP or checksum differs from the published digest")
@@ -213,4 +240,6 @@ if __name__ == "__main__":
     parser.add_argument("directory")
     parser.add_argument("--reuse-mac", action="store_true",
                         help="Keep the verified Mac release for a local iOS-only update")
+    parser.add_argument("--reuse-ios", action="store_true",
+                        help="Keep the verified IPA and its subscription for a local Mac-only update")
     publish(**vars(parser.parse_args()))
