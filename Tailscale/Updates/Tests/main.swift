@@ -65,12 +65,12 @@ for channel in ForkChannel.allCases {
     for code in [200, 403, 404, 429, 503] {
         var requests: [URL] = []
         let primary = code == 200 ? valid : answer(Data(), status: code)
-        let result = await channel.check { url in
+        let result = await channel.check(now: Date(timeIntervalSince1970: 42)) { url in
             requests.append(url)
             return requests.count == 1 ? primary : valid
         }
         let fallback = [403, 429, 503].contains(code)
-        let mirror = URL(string: "https://raw.githubusercontent.com/Silverhza/sill/feeds/mac-\(channel.rawValue).json")!
+        let mirror = URL(string: "https://raw.githubusercontent.com/Silverhza/sill/feeds/mac-\(channel.rawValue).json?check=42")!
         precondition(requests == (fallback ? [channel.feed, mirror] : [channel.feed]))
         precondition(result == (fallback ? valid : primary))
     }
@@ -82,6 +82,12 @@ for channel in ForkChannel.allCases {
     }
 }
 print("Fork update checks passed")
+
+var beforeInstall = ForkCatalog(defaults: defaults, info: info)
+beforeInstall.select(.nightly)
+_ = beforeInstall.receive(answer(listing(.nightly, revision: installed)), running: running, now: now)
+let freshInstall = ForkCatalog(defaults: defaults, info: ["SillReleaseChannel": "nightly", "SillForkRevision": tree])
+precondition(freshInstall.release == nil && freshInstall.lastCheck == nil && freshInstall.channel == .nightly)
 
 // A browser-only listing can never become a locally signed update. A fresh
 // check must prove the same channel, release, build and exact ZIP.
