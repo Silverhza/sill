@@ -28,9 +28,13 @@
 | `Mac/`、`mac-project.py` | 處理 Mac 設定、節點生命週期及 SwiftPM 連結。只有在「遠端存取」已開啟且 Sill 成功繫結連接埠後，才會允許將送往此節點 Tailscale IP 的連線轉送至本機 `127.0.0.1` 的相同連接埠。關閉遠端存取或更換連接埠會撤銷原有授權。Sill 的配對資訊和經過簽署的位址更新都會包含節點位址。 |
 | `Tailscale/Updates/` | 提供獨立的 Mac 版更新檢查、快取與頻道切換介面。只接受 `Silverhza/sill` 對應頻道的標籤、狀態和固定 ZIP 路徑。若 GitHub API 限制請求頻率，則改讀同一儲存庫 `feeds` 分支的 `mac-stable.json` 或 `mac-nightly.json`，並套用相同的驗證規則。透過 Git 樹 ID 區分同一版本的不同組建。官方安裝程式要求原作者的簽章。此目錄另含選用的本機簽署安裝工具。 |
 
-公開的 Mac ZIP 仍採用臨時簽署，未經 Apple 公證。大多數使用者可照常手動安裝。如需**在 Mac 上簽署更新**，請將 Sill 安裝在 `/Applications/Sill.app`，並在這台 Mac 上備妥有效的 Apple Development 程式碼簽署憑證和對應的私密金鑰。有更新時（包括切換頻道後），請前往 **Sill 設定 → 一般**，按一下「更新并重启」。從公開版首次使用這項功能時，請確認憑證。之後只要原憑證和私密金鑰仍可用，每次按同一個按鈕即可沿用，無須重新選擇。直接以公開 ZIP 中的 App 覆蓋會改變簽章。
+公開的 Mac ZIP 採用臨時簽署，未經 Apple 公證，仍可手動安裝。若要在本機簽署，請將 Sill 安裝在 `/Applications/Sill.app`，並在這台 Mac 上[使用 Xcode 建立 Apple Development 憑證](https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates)。若已有有效的憑證和對應的私密金鑰，即可略過建立步驟，無須匯出或上傳私密金鑰。
+
+在 **Sill 設定 → 一般 → 本機簽署** 查看簽署狀態、憑證和有效期限。按一下「如何取得憑證」可開啟教學。即使沒有新版本，也可以按 **立即簽署並重新啟動** 為已安裝的公開版簽署。有更新時（包括切換頻道後），請按 **更新并重启**。初次確認憑證後，只要憑證和私密金鑰仍可用，之後更新會自動沿用。手動以公開 ZIP 中的 App 覆蓋會改變簽章。
 
 Sill 會比對 GitHub 提供的 SHA-256，確認 ZIP 無誤後在本機簽署，私密金鑰不會離開這台 Mac。更新只替換 App，保留設定、配對記錄和 Tailscale 資料。安裝期間只暫存舊版以便失敗時還原，系統不會保留備份 ZIP。首次變更簽署身分時，macOS 可能要求重新授權或允許取用鑰匙圈，日後仍可能再次詢問。
+
+本分支的 **Nightly** 未包含 Sill Camera 系統延伸功能，使用個人憑證重新簽署也無法恢復。虛擬遊戲控制器還需要 Apple 授予 [Virtual HID](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.hid.virtual.device) 權限。Stable 0.7.0 尚未包含這兩項功能。
 
 請在 iOS 上允許 Sill 存取區域網路。啟用內建 Tailscale 後，以一般方式連線到已儲存的 Mac 時，Sill 會優先使用 Bonjour 或與目前 Wi-Fi 位於同一子網路的區域網路位址，再嘗試上次連線成功的 Tailscale 位址。Mac 清單中的「优先 Wi-Fi」和「优先 Tailscale」表示嘗試連線的順序。「节点在线」表示節點可用。串流開始後，視窗選擇列的齒輪按鈕和工作階段設定中的連線資訊會顯示實際路徑。
 

@@ -182,7 +182,7 @@ def publish(commit, directory, *, reuse_mac=False, reuse_ios=False):
 
 - **iPhone / iPad**　未签名 IPA。可在 LiveContainer 的来源管理中添加 [{channel} 订阅源]({feed_url(repo, tag)})，也可自行签名安装。
 - **串流路径**　手机的窗口选择栏会显示实际使用的 Wi-Fi 或 Tailscale。已配对的 Mac 在局域网断开后可通过 Tailscale 重连。回到 Wi-Fi 后，手机会先验证局域网连接，成功再切回。
-- **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。公开包为临时签名，未经 Apple 公证。首次安装请将 Sill.app 放到“应用程序”。在设置 → 通用切换渠道。已有 Apple Development 证书的用户可点“更新并重启”，首次确认证书，之后沿用本机签名并保留数据。
+- **Mac**　通用 ZIP，支持 Apple 芯片和 Intel。公开包为临时签名，未经 Apple 公证。首次安装请将 Sill.app 放到“应用程序”。在设置 → 通用切换渠道。在[本机签名](https://github.com/{repo}/blob/main/.github/README.md#mac-signing)中可查看证书和有效期，用 Apple Development 证书为当前版本签名。后续点“更新并重启”即可沿用签名并保留数据。个人重签无法启用缺少的 Sill Camera 扩展或虚拟手柄授权。
 - **Mac 中继**　优先使用设备间 UDP 直连。内置 Tailscale 的 DERP 中继默认通过 Clash（`127.0.0.1:7897`），支持在设置 → 远程访问 → Tailscale 修改 HTTP 代理地址和端口。代理不可用时自动尝试直接连接 DERP。
 - **连接**　在 Mac 设置 → 远程访问中开启远程访问和 Tailscale，在 iOS 连接页开启 Tailscale。分别登录后按 Sill 流程配对。启用内置 Tailscale 后，iOS 常规连接优先尝试局域网，局域网连接失败时会自动尝试可用的 Tailscale 地址。
 

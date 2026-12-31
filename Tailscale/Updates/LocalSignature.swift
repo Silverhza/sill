@@ -7,6 +7,18 @@ enum LocalSignature {
     struct Identity: Sendable, Equatable {
         let fingerprint: String
         let name: String
+        let expiresAt: Date?
+
+        init(fingerprint: String, name: String, expiresAt: Date? = nil) {
+            self.fingerprint = fingerprint
+            self.name = name
+            self.expiresAt = expiresAt
+        }
+
+        // Availability of certificate metadata can change between checks.
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.fingerprint == rhs.fingerprint && lhs.name == rhs.name
+        }
     }
 
     private enum Failure: LocalizedError {
@@ -78,7 +90,61 @@ enum LocalSignature {
     static func identities() throws -> [Identity] {
         let result = try run("/usr/bin/security", ["find-identity", "-v", "-p", "codesigning"], failure: .inventory)
         guard let listing = String(data: result, encoding: .utf8) else { throw Failure.inventory }
-        return parseIdentities(listing)
+        let valid = parseIdentities(listing)
+        guard !valid.isEmpty else { return [] }
+
+        // Supplement the valid identity list with public certificate dates.
+        // Never treat a matching name or a certificate alone as a signing key.
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassCertificate,
+            kSecMatchSubjectContains as String: "Apple Development: ",
+            kSecMatchLimit as String: kSecMatchLimitAll,
+            kSecReturnRef as String: true
+        ]
+        var resultRefs: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &resultRefs) == errSecSuccess,
+              let certificates = resultRefs as? [SecCertificate] else { return valid }
+        return withDates(valid, certificates: certificates)
+    }
+
+    static func withDates(_ valid: [Identity], certificates: [SecCertificate]) -> [Identity] {
+        var dates: [String: Date] = [:]
+        for certificate in certificates {
+            if let item = try? certificateIdentity(certificate), let date = item.expiresAt {
+                dates[item.fingerprint] = date
+            }
+        }
+        return valid.map { Identity(fingerprint: $0.fingerprint, name: $0.name, expiresAt: dates[$0.fingerprint]) }
+    }
+
+    // macOS 14 returns the notAfter property in Core Foundation absolute time.
+    static func expiryFromProperties(_ certificate: SecCertificate) -> Date? {
+        let oid = kSecOIDX509V1ValidityNotAfter as String
+        guard let entries = SecCertificateCopyValues(certificate, [oid] as CFArray, nil) as? [String: Any],
+              let property = entries[oid] as? [String: Any] else { return nil }
+        let value = property[kSecPropertyKeyValue as String]
+        if let date = value as? Date { return date }
+        guard let seconds = value as? NSNumber, seconds.doubleValue.isFinite else { return nil }
+        return Date(timeIntervalSinceReferenceDate: seconds.doubleValue)
+    }
+
+    static func certificateIdentity(_ leaf: SecCertificate) throws -> Identity {
+        // SHA-1 is the certificate label used by security and codesign. Only
+        // the public certificate goes to the system digest tool.
+        let hash = try run("/usr/bin/openssl", ["dgst", "-sha1", "-binary"],
+                           input: SecCertificateCopyData(leaf) as Data, failure: .invalid)
+        guard hash.count == 20 else { throw Failure.invalid }
+        let hex = hash.map { String(format: "%02X", $0) }.joined()
+        var commonName: CFString?
+        SecCertificateCopyCommonName(leaf, &commonName)
+        let name = (commonName ?? SecCertificateCopySubjectSummary(leaf)) as String? ?? hex
+        let date: Date?
+        if #available(macOS 15, *) {
+            date = SecCertificateCopyNotValidAfterDate(leaf) as Date? ?? expiryFromProperties(leaf)
+        } else {
+            date = expiryFromProperties(leaf)
+        }
+        return Identity(fingerprint: hex, name: name, expiresAt: date)
     }
 
     private static let strict = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode |
@@ -87,7 +153,8 @@ enum LocalSignature {
     private struct Checked {
         let code: SecStaticCode
         let identifier: String
-        let fingerprint: String?
+        let identity: Identity?
+        var fingerprint: String? { identity?.fingerprint }
         let hardened: Bool
         let entitlements: [String: Any]
 
@@ -108,19 +175,14 @@ enum LocalSignature {
             hardened = flags.contains(.runtime)
             entitlements = list[kSecCodeInfoEntitlementsDict as String] as? [String: Any] ?? [:]
             if flags.contains(.adhoc) {
-                fingerprint = nil
+                identity = nil
             } else {
                 guard let leaf = (list[kSecCodeInfoCertificates as String] as? [SecCertificate])?.first else {
                     throw Failure.invalid
                 }
-                // Match the SHA-1 label used by security and codesign. Only the
-                // public certificate is passed to the system digest tool.
-                let hash = try run("/usr/bin/openssl", ["dgst", "-sha1", "-binary"],
-                                   input: SecCertificateCopyData(leaf) as Data, failure: .invalid)
-                guard hash.count == 20 else { throw Failure.invalid }
-                let hex = hash.map { String(format: "%02X", $0) }.joined()
-                try Self.check(ref, requirement: "certificate leaf = H\"\(hex)\"")
-                fingerprint = hex
+                let signer = try certificateIdentity(leaf)
+                try Self.check(ref, requirement: "certificate leaf = H\"\(signer.fingerprint)\"")
+                identity = signer
             }
         }
 
@@ -138,7 +200,13 @@ enum LocalSignature {
     }
 
     static func signer(of app: URL) throws -> String? {
-        try Checked(app).fingerprint
+        try installedIdentity(of: app)?.fingerprint
+    }
+
+    // A valid signature embeds its own leaf even when this Mac has no
+    // matching signing identity. An invalid signature still throws.
+    static func installedIdentity(of app: URL) throws -> Identity? {
+        try Checked(app).identity
     }
 
     private static func checkCopy(_ app: URL, installed: URL) throws {
@@ -164,6 +232,21 @@ enum LocalSignature {
             }
             try visit(app)
         } catch { throw Failure.unsafeCopy }
+    }
+
+    /// For the first local signature of the currently installed build only.
+    /// An ad hoc universal binary has a different designated cdhash on each
+    /// slice. Comparing the whole bundle also compares every embedded signature.
+    static func verifyLocalCopy(_ staged: URL, matching installed: URL) throws {
+        try checkCopy(staged, installed: installed)
+        for url in [installed, staged] {
+            let app = try Checked(url)
+            guard app.fingerprint == nil, app.identifier == "me.saffer.sill.mac",
+                  app.hardened, app.entitlements.isEmpty else { throw Failure.changed }
+        }
+        guard FileManager.default.contentsEqual(atPath: installed.path, andPath: staged.path) else {
+            throw Failure.changed
+        }
     }
 
     static func sign(_ app: URL, using identity: Identity, matching installed: URL) throws {

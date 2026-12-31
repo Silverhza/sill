@@ -205,7 +205,7 @@ struct ForkUpdatesSection: View {
                     LocalInstallButton(checker: checker, release: release)
                 }
             }
-            if let message = checker.localUpdate.message {
+            if !checker.localUpdate.signingCurrent, let message = checker.localUpdate.message {
                 Text(message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }
         } footer: {
@@ -214,5 +214,6 @@ struct ForkUpdatesSection: View {
                              "当前为\(catalog.installed.title) \(revision)。开启自动检查后每天查询一次。每次更新使用同一本机 Apple Development 证书有助于保留授权。手动用 ZIP 覆盖会改变签名身份。"))
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+        SigningSettings(checker: checker)
     }
 }

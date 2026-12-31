@@ -35,13 +35,25 @@ To switch channels, disable the old source before adding the new one. Both apps 
 
 ### Installing and updating on Mac
 
-Extract the ZIP, quit the old app and move `Sill.app` into Applications. This build has an ad hoc signature and has not been notarized by Apple. macOS may ask you to confirm opening it in System Settings → Privacy & Security. You may need to grant Screen Recording and Accessibility access again after an update. This build omits the Sill Camera system extension and some features that require special Apple entitlements.
+Extract the ZIP, quit the old app and move `Sill.app` into Applications. This build has an ad hoc signature and has not been notarized by Apple. macOS may ask you to confirm opening it in System Settings → Privacy & Security. You may need to grant Screen Recording and Accessibility access again after an update.
 
 Go to **Sill Settings → General → Update channel** to switch between Stable and Nightly. Sill starts on the channel you installed, then remembers your selection. Enable automatic checks to query `Silverhza/sill` once a day, or click **Check Now**. Most users can continue downloading the ZIP and replacing the app manually. You can switch from a newer Nightly to an older Stable release.
 
-**Optional local signing** requires Sill at `/Applications/Sill.app` and a valid Apple Development code signing certificate with its private key on this Mac. When an update is available, including after a channel switch, open **Sill Settings → General** and click **Update & Restart**. The first time you do this from a public build, confirm the certificate. For later updates, click the same button. As long as that certificate and key remain valid and available, Sill reuses them without asking you to choose again. Replacing the app manually from the public ZIP changes the signature.
+<a name="mac-signing"></a>
 
-Sill checks the ZIP against GitHub’s SHA-256 digest and signs the app locally. Your private key stays on your Mac. The update replaces only the app, preserving your settings, pairings and Tailscale data. The installer keeps a temporary copy for recovery if installation fails and leaves no backup ZIP. macOS may request permissions or Keychain access when you first change signing identities or again later.
+### Sign Sill on your Mac (optional)
+
+You can sign the public build you already installed, even when no update is available. Reusing the same certificate for updates can help preserve macOS permissions.
+
+1. Make sure Sill is at `/Applications/Sill.app`. Open **Sill Settings → General → Local Signing** to check the signing status, certificate and expiration date. **How to Get a Certificate** opens this guide. If this Mac already has a valid Apple Development certificate and its private key, skip to step 3.
+2. Install and open [Xcode](https://apps.apple.com/app/xcode/id497799835) on this Mac. Go to **Xcode → Settings → Apple Accounts** (**Accounts** in some versions) and sign in with your Apple Account. Select your **Personal Team**, then choose **Manage Certificates → + → Apple Development**. Click **Done**. The private key stays on this Mac. You don’t need to export or upload it. See [Apple’s Xcode signing guide](https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates).
+3. Return to **Local Signing** and click **Refresh**. Choose your certificate if several are listed, then click **Sign & Restart** and confirm. When you first change signing identities, macOS may ask you to grant Screen Recording, Accessibility or Keychain access again. It may also ask later.
+
+For updates, including channel switches, click **Update & Restart** in **Sill Settings → General**. You can also confirm the certificate during your first update. Sill reuses the same certificate and key for later updates while both remain valid and available. Replacing the app manually from the public ZIP changes the signature.
+
+Sill verifies downloaded updates against GitHub’s SHA-256 digest. Signing and updating replace only the app, preserving settings, pairings and Tailscale data. Sill keeps a temporary copy for recovery if installation fails and leaves no backup ZIP.
+
+This fork’s **Nightly** build omits the Sill Camera system extension. Signing with a personal certificate cannot restore it. Virtual game controllers also require Apple’s [Virtual HID](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.hid.virtual.device) entitlement. Stable 0.7.0 predates both features.
 
 ## First connection
 

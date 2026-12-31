@@ -22,6 +22,13 @@ path.write_bytes(plistlib.dumps(info, sort_keys=False))
 PY
 cp "$work/TailscaleNotices.txt" "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/Sill-LICENSE.txt"
+# Keep the signing panel's strings separate from the official app catalogs.
+for table in Tailscale/Updates/Strings/*.strings; do
+    locale="$(basename "$table" .strings)"
+    target="$app/Contents/Resources/$locale.lproj"
+    mkdir -p "$target"
+    plutil -convert binary1 -o "$target/ForkSigning.strings" "$table"
+done
 for arch in arm64 x86_64; do
     xcrun lipo -verify_arch "$arch" "$exe"
     xcrun nm -arch "$arch" "$exe" > "$work/symbols-$arch.txt"

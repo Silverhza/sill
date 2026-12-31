@@ -28,9 +28,13 @@
 | `Mac/`, `mac-project.py` | Mac 설정, 노드 수명 주기 및 SwiftPM 링크를 관리합니다. 원격 접근이 켜져 있고 Sill이 포트 바인딩에 성공한 경우에만 이 노드의 Tailscale IP에서 로컬 주소 `127.0.0.1`의 동일한 포트로 연결을 전달합니다. 원격 접근을 끄거나 포트를 변경하면 기존 허용 설정을 해제합니다. Sill의 페어링 정보와 서명된 주소 업데이트에 노드 주소가 포함됩니다. |
 | `Tailscale/Updates/` | Mac의 업데이트 확인, 캐시 및 채널 전환 화면을 별도로 구현합니다. `Silverhza/sill`에서 선택한 채널의 태그, 릴리스 상태, 지정된 ZIP 경로가 일치하는 경우에만 업데이트를 표시합니다. GitHub API 호출 한도에 도달하면 같은 저장소의 `feeds` 브랜치에서 `mac-stable.json` 또는 `mac-nightly.json`을 읽고 동일한 규칙으로 검증합니다. 버전이 같은 새 빌드는 Git 트리 ID로 구분합니다. 공식 설치 프로그램에는 원작자의 서명이 필요합니다. 이 디렉터리에는 Mac에서 직접 서명해 설치할 수 있는 별도 도구도 포함됩니다. |
 
-공개 Mac ZIP은 여전히 임시 서명(ad hoc)을 사용하며 Apple의 공증을 받지 않았습니다. 대부분의 사용자는 이전처럼 수동으로 설치하면 됩니다. **이 Mac에서 직접 서명해 업데이트하려면** Sill이 `/Applications/Sill.app`에 설치되어 있고 이 Mac에 유효한 Apple Development 코드 서명 인증서와 해당 개인 키가 있어야 합니다. 채널을 전환할 때도 업데이트가 표시되면 **Sill 설정 → 일반**에서 ‘Update & Restart’를 클릭하세요. 공개 버전에서 이 기능을 처음 사용할 때 인증서를 확인합니다. 이후에는 같은 버튼만 클릭하세요. 기존 인증서와 개인 키가 유효하면 Sill이 자동으로 재사용하므로 다시 선택할 필요가 없습니다. 공개 ZIP에 든 앱으로 덮어쓰면 서명이 바뀝니다.
+공개 Mac ZIP은 임시 서명(ad hoc)을 사용하며 Apple의 공증을 받지 않았습니다. 이전처럼 수동으로 설치할 수 있습니다. 직접 서명하려면 Sill을 `/Applications/Sill.app`에 설치하고 이 Mac에서 [Xcode로 Apple Development 인증서를 만드세요](https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates). 유효한 인증서와 해당 개인 키가 이미 있다면 이 단계를 건너뛰세요. 개인 키를 내보내거나 업로드할 필요가 없습니다.
+
+**Sill 설정 → 일반 → 로컬 서명**에서 서명 상태, 인증서, 만료일을 확인할 수 있습니다. ‘인증서 발급 방법’를 클릭하면 안내가 열립니다. 업데이트가 없어도 **지금 서명하고 재시동**을 클릭하면 설치된 공개 버전에 서명할 수 있습니다. 채널 전환을 포함한 업데이트에는 **Update & Restart**를 사용하세요. 처음에 인증서를 확인하면 이후에는 인증서와 개인 키가 유효한 동안 자동으로 재사용됩니다. 공개 ZIP에 든 앱으로 덮어쓰면 서명이 바뀝니다.
 
 Sill은 ZIP 파일의 SHA-256을 GitHub에서 제공하는 값과 대조한 후 이 Mac에서 앱에 서명합니다. 개인 키는 이 Mac에만 보관됩니다. 업데이트 시 앱만 교체하므로 설정, 페어링 기록, Tailscale 데이터는 유지됩니다. 설치 실패 시 복구할 수 있도록 이전 버전을 임시로 보관하며 백업 ZIP은 남기지 않습니다. 처음 서명을 바꿀 때나 이후에 macOS에서 권한을 다시 부여하거나 키체인 접근을 허용하라는 메시지가 표시될 수 있습니다.
+
+이 포크의 **Nightly**에는 Sill Camera 시스템 확장이 포함되지 않으며 개인 인증서로 다시 서명해도 복원할 수 없습니다. 가상 게임 컨트롤러에는 Apple의 [Virtual HID](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.hid.virtual.device) 권한도 필요합니다. Stable 0.7.0에는 두 기능이 아직 없습니다.
 
 iOS에서 Sill에 로컬 네트워크 접근 권한을 허용하세요. 내장 Tailscale을 켜고 저장된 Mac에 일반적인 방식으로 연결하면 지난번에 연결한 Tailscale 주소보다 Bonjour로 찾은 Mac이나 현재 Wi-Fi와 같은 서브넷에 있는 LAN 주소를 우선합니다. Mac 목록의 ‘Wi-Fi first’와 ‘Tailscale first’는 연결 시도 순서를, ‘Node online’은 노드를 사용할 수 있음을 나타냅니다. 스트리밍이 시작되면 창 선택 막대의 톱니바퀴 버튼과 세션 설정의 연결 정보에 실제 경로가 표시됩니다.
 

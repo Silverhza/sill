@@ -11,6 +11,7 @@ struct LocalSwap {
     static let installed = URL(fileURLWithPath: "/Applications/Sill.app", isDirectory: true)
     struct Failure: LocalizedError {
         let errorDescription: String?
+        init(_ reason: String) { errorDescription = reason }
         init(_ en: String, _ zh: String) { errorDescription = updateWords(en, zh) }
     }
 
@@ -48,6 +49,21 @@ struct LocalSwap {
             throw Failure("Cannot create a private staging folder.", "无法创建私有暂存目录。")
         }
         directory = dir
+    }
+
+    /// Sign a private copy of exactly the application the user is running.
+    /// No release lookup, download, preference change, or in-place signing.
+    func copyForSigning() throws -> URL {
+        let copy = directory.appendingPathComponent("Sill.app", isDirectory: true)
+        guard try Stamp(app) == before, Self.sameProcessImage(getpid(), onDisk: app) else {
+            throw Failure(SigningText.changed.text)
+        }
+        try FileManager.default.copyItem(at: app, to: copy)
+        try LocalSignature.verifyLocalCopy(copy, matching: app)
+        guard try Stamp(app) == before, Self.sameProcessImage(getpid(), onDisk: copy) else {
+            throw Failure(SigningText.changed.text)
+        }
+        return copy
     }
 
     /// Only clean up a new download. Never discard the original after a failed rollback.
@@ -149,6 +165,7 @@ struct LocalSwap {
 @MainActor @Observable
 final class LocalUpdate {
     private(set) var busy = false
+    private(set) var signingCurrent = false
     var message: String?
     @ObservationIgnored var available: () -> Bool = { false }
     @ObservationIgnored var hold: (Bool) -> Int = { _ in 1 }
@@ -172,9 +189,33 @@ final class LocalUpdate {
         return choices[picker.indexOfSelectedItem]
     }
 
+    private func confirmCurrent(_ id: LocalSignature.Identity) async -> Bool {
+        guard let window = NSApp.keyWindow else { return false }
+        let alert = NSAlert()
+        alert.messageText = SigningText.confirm.text
+        alert.informativeText = id.name + " · " + id.fingerprint.suffix(8) + "\n\n" + SigningText.notice.text
+        alert.addButton(withTitle: SigningText.sign.text)
+        alert.addButton(withTitle: SigningText.cancel.text)
+        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    private enum Action {
+        case installed(LocalSignature.Identity)
+        case update(ForkRelease)
+    }
+
     func start(_ checker: UpdateChecker, release: ForkRelease) {
+        perform(.update(release), checker: checker)
+    }
+
+    func signCurrent(_ checker: UpdateChecker, using identity: LocalSignature.Identity) {
+        perform(.installed(identity), checker: checker)
+    }
+
+    private func perform(_ action: Action, checker: UpdateChecker) {
         guard !busy else { return }
         busy = true
+        if case .installed = action { signingCurrent = true } else { signingCurrent = false }
         message = nil
         let channel = checker.catalog.channel
         Task {
@@ -184,43 +225,53 @@ final class LocalUpdate {
                 guard Bundle.main.bundleURL.standardizedFileURL.path == app.path,
                       Bundle.main.bundleIdentifier == "me.saffer.sill.mac",
                       !checker.configuration.testPattern, !checker.configuration.testFeed,
-                      LocalSwap.sameProcessImage(getpid(), onDisk: app),
-                      checker.offer != nil, release.installable else {
-                    throw LocalSwap.Failure("Run Sill from /Applications/Sill.app.", "请在 /Applications/Sill.app 中运行 Sill。")
+                      LocalSwap.sameProcessImage(getpid(), onDisk: app) else {
+                    throw LocalSwap.Failure(SigningText.location.text)
                 }
-                let occupied = LocalSwap.Failure("Disconnect devices and finish pairing before installing.",
-                                                 "请先断开串流设备并结束配对，再安装更新。")
+                let occupied = LocalSwap.Failure(SigningText.occupied.text)
                 guard available() else { throw occupied }
-                let (previous, choices) = try await Task.detached {
-                    let old = try LocalSignature.signer(of: app)
-                    let ids = try LocalSignature.identities().filter { old == nil || $0.fingerprint == old }
-                    return (old, ids)
-                }.value
-                guard !choices.isEmpty else {
-                    throw LocalSwap.Failure("A matching Apple Development identity is required. You can still download the ZIP.",
-                                            "未找到匹配的 Apple Development 签名身份。仍可手动下载 ZIP。")
-                }
-                let identity: LocalSignature.Identity
-                if previous == nil {
-                    guard let picked = await confirm(choices, release: release, channel: channel) else { return }
-                    identity = picked
-                } else {
-                    identity = choices[0]
-                }
-                message = updateWords("Downloading and verifying…", "正在下载并验证…")
-                let stale = LocalSwap.Failure("The release changed or could not be verified. Check for updates again.",
-                                             "发布版本已变化或无法验证，请重新检查更新。")
-                guard checker.catalog.channel == channel, let verified = await checker.freshRelease(channel),
-                      release.matches(verified) else { throw stale }
+                let inventory = try await Task.detached { try SigningInventory.read(app) }.value
                 let swap = try LocalSwap()
                 defer { swap.discard() }
-                let staged = try await LocalArchive.prepare(release: verified, channel: channel, in: swap.directory)
-                message = updateWords("Signing locally…", "正在本机签名…")
+                let staged: URL
+                let identity: LocalSignature.Identity
+                let stale = LocalSwap.Failure("The release changed or could not be verified. Check for updates again.",
+                                              "发布版本已变化或无法验证，请重新检查更新。")
+                switch action {
+                case .installed(let selected):
+                    guard let current = inventory.candidate(selected.fingerprint), current == selected else {
+                        throw LocalSwap.Failure(SigningText.changed.text)
+                    }
+                    guard await confirmCurrent(current) else { return }
+                    guard available() else { throw occupied }
+                    identity = current
+                    message = SigningText.working.text
+                    staged = try await Task.detached { try swap.copyForSigning() }.value
+                case .update(let release):
+                    guard checker.offer != nil, release.installable else { throw stale }
+                    if let old = inventory.installed {
+                        guard let match = inventory.choices.first(where: { $0.fingerprint == old.fingerprint }) else {
+                            throw LocalSwap.Failure(inventory.status() == .expired ? SigningText.expiredHelp.text : SigningText.restore.text)
+                        }
+                        identity = match
+                    } else {
+                        guard !inventory.choices.isEmpty else { throw LocalSwap.Failure(SigningText.unavailable.text) }
+                        guard let picked = await confirm(inventory.choices, release: release, channel: channel) else { return }
+                        identity = picked
+                    }
+                    message = updateWords("Downloading and verifying…", "正在下载并验证…")
+                    guard checker.catalog.channel == channel, let verified = await checker.freshRelease(channel),
+                          release.matches(verified) else { throw stale }
+                    staged = try await LocalArchive.prepare(release: verified, channel: channel, in: swap.directory)
+                }
+                message = SigningText.working.text
                 try await Task.detached {
                     try LocalSignature.sign(staged, using: identity, matching: app)
                 }.value
-                guard checker.catalog.channel == channel, checker.offer != nil,
-                      checker.catalog.release?.matches(verified) == true else { throw stale }
+                if case .update(let release) = action {
+                    guard checker.catalog.channel == channel, checker.offer != nil,
+                          checker.catalog.release?.matches(release) == true else { throw stale }
+                }
                 guard available() else { throw occupied }
                 guard hold(true) == 0 else { _ = hold(false); throw occupied }
                 do {
@@ -230,13 +281,13 @@ final class LocalUpdate {
                     _ = hold(false)
                     throw error
                 }
-                message = updateWords("Restarting Sill…", "正在重启 Sill…")
+                message = SigningText.restarting.text
                 let quit = Timer(timeInterval: 0.1, repeats: false) { _ in
                     MainActor.assumeIsolated { NSApp.terminate(nil) }
                 }
                 RunLoop.main.add(quit, forMode: .common)
             } catch {
-                message = error.localizedDescription
+                message = (error as? LocalizedError)?.errorDescription ?? SigningText.failed.text
             }
         }
     }
@@ -247,7 +298,7 @@ struct LocalInstallButton: View {
     let release: ForkRelease
     var body: some View {
         HStack {
-            if checker.localUpdate.busy { ProgressView().controlSize(.small) }
+            if checker.localUpdate.busy && !checker.localUpdate.signingCurrent { ProgressView().controlSize(.small) }
             Button(updateWords("Update & Restart", "更新并重启")) {
                 checker.localUpdate.start(checker, release: release)
             }.disabled(checker.localUpdate.busy)
