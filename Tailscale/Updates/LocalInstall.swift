@@ -83,7 +83,9 @@ struct LocalSwap {
 
     // Both processes run only until Launch Services confirms the new copy
     // launched. The new host waits for the old one to release its listeners.
-    private static let parentFlag = "--sill-local-update-parent"
+    // Sill rejects unrecognized command-line switches before AppKit starts.
+    // Launch Services supplies this value only to the new process.
+    private static let parentEnvironment = "SILL_LOCAL_UPDATE_PARENT_PID"
 
     @MainActor static func startReplacement() async throws {
         let config = NSWorkspace.OpenConfiguration()
@@ -91,7 +93,7 @@ struct LocalSwap {
         config.activates = false
         config.addsToRecentItems = false
         config.allowsRunningApplicationSubstitution = false
-        config.arguments = [parentFlag, String(getpid())]
+        config.environment = [parentEnvironment: String(getpid())]
         let child = try await NSWorkspace.shared.openApplication(at: installed, configuration: config)
         let deadline = Date().addingTimeInterval(15)
         while !child.isFinishedLaunching && !child.isTerminated && Date() < deadline {
@@ -121,9 +123,8 @@ struct LocalSwap {
     }
 
     @MainActor static func waitForPrevious(then start: @escaping @MainActor () -> Void) -> Bool {
-        let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: parentFlag), args.indices.contains(i + 1),
-              let pid = pid_t(args[i + 1]), pid > 1, pid != getpid(),
+        guard let text = ProcessInfo.processInfo.environment[parentEnvironment],
+              let pid = pid_t(text), pid > 1, pid != getpid(),
               let old = NSRunningApplication(processIdentifier: pid),
               old.bundleIdentifier == Bundle.main.bundleIdentifier else { return false }
         let deadline = Date().addingTimeInterval(30)
